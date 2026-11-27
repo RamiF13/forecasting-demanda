@@ -299,3 +299,17 @@ El join con int_lags no se puede verificar así, porque sus columnas tienen nulo
 **En producción no aplica:** cuando el pipeline corra, el criterio se calcula con la historia disponible hasta ese día, que es información legítima.
 
 **Posible solución:** recalcular el criterio dentro de cada corte del backtesting, usando solo los datos anteriores a ese corte. Se evalúa al diseñar el esquema walk-forward.
+
+### Fechas concretas del esquema
+
+**Definición de corte.** El corte es el primer día que se predice. Para cada corte se entrena con todas las fechas anteriores (`date < corte`) y se valida sobre el corte y los 9 días siguientes. Se usa la convención de incluir el inicio y excluir el final para evitar errores de un día en los bordes.
+
+**Test final:** del 2017-06-07 al 2017-08-15, 7 ventanas de 10 días (70 días). Las ventanas se cuentan hacia atrás desde el último día de datos, para que no queden ventanas incompletas. Se eligió 7 como equilibrio: con pocas ventanas el resultado depende de si esos días fueron fáciles o difíciles; con muchas se le quita demasiada historia reciente al entrenamiento.
+
+**Primer corte:** 2014-02-07. Se exigen 12 meses de historia desde el inicio del dataset filtrado (2013-02-07), para que el modelo haya visto cada mes del año al menos una vez antes de predecir.
+
+**Último corte:** 2017-05-28. Su ventana de validación termina el 2017-06-06, el día anterior al inicio del test, sin superponerse.
+
+**10 cortes con separación pareja** (cada 134 días). Como 134 días no divide al año, cada corte cae en un mes distinto, diciembre incluido. Se descartó una separación que se fuera achicando hacia el final (saltos de 6, 4 y 3 meses): como esos saltos dividen al año, los cortes volvían siempre al mismo mes (febrero aparecía 4 veces y diciembre ninguna) y dejaban sin evaluar el período más reciente.
+
+**Implementación:** `src/generar_cortes.py` calcula los cortes y el inicio del test; `src/separar_corte.py` divide los datos para un corte dado.
