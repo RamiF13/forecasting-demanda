@@ -36,6 +36,20 @@ Ambos parámetros son supuestos ficticios explícitos del caso de uso, no datos 
 
 **Fuera de alcance:** existen métodos específicos para modelar demanda intermitente (Croston), cuales no se priorizaron en este proyecto. El caso de uso está centrado en reposición eficiente de las familias de alta rotación, que concentran el volumen de negocio del gerente ficticio. Invertir el mismo esfuerzo de un segundo modelo en familias que casi no se venden no aporta valor proporcional. Se menciona como posible extensión futura.
 
+
+### Limitación conocida: selección con información del período completo
+
+**Qué:** el criterio del 90% de días en cero se calculó sobre todo el período 2013-2017, y con esa lista fija se excluyen las 173 series del entrenamiento.
+
+**Por qué importa:** en el backtesting, cada corte simula un momento del pasado. Pero la lista de series excluidas se armó mirando también datos posteriores a ese momento. Una serie que vendía bien al principio y después dejó de vender quedaría excluida en un corte donde todavía no había forma de saberlo.
+
+**Magnitud:** afecta qué series se evalúan en cada corte, no lo que aprende el modelo. Se espera un efecto chico, ya que la mayoría de estas series son de baja rotación durante todo el período.
+
+**En producción no aplica:** cuando el pipeline corra, el criterio se calcula con la historia disponible hasta ese día, que es información legítima.
+
+**Posible solución:** recalcular el criterio dentro de cada corte del backtesting, usando solo los datos anteriores a ese corte. Se evalúa al diseñar el esquema walk-forward.
+
+
 ## Ventana de validación temporal
 
 En series temporales no se puede mezclar entrenamiento y evaluación al azar: si el modelo ve datos posteriores a lo que predice, hay filtración de información (predice el pasado sabiendo el futuro). La validación tiene que respetar la cronología.
@@ -49,6 +63,21 @@ Se entrena con todos los datos hasta una fecha de corte, se predice el tramo sig
 **Test final reservado.** Los últimos meses de 2017 se apartan como conjunto de test intocable. Se evalúan una sola vez, al final del proyecto, y no se reajusta el modelo después de mirarlos. Los cortes intermedios sirven para elegir y afinar el modelo; el test final mide el desempeño real sobre datos nunca vistos.
 
 **Descartado:** sacar meses sueltos del medio de la serie como validación. Rompe la cronología (el modelo entrenaría con datos posteriores al hueco) y además parte las features de lags y medias móviles alrededor del agujero.
+
+### Fechas concretas del esquema
+
+**Definición de corte.** El corte es el primer día que se predice. Para cada corte se entrena con todas las fechas anteriores (`date < corte`) y se valida sobre el corte y los 9 días siguientes. Se usa la convención de incluir el inicio y excluir el final para evitar errores de un día en los bordes.
+
+**Test final:** del 2017-06-07 al 2017-08-15, 7 ventanas de 10 días (70 días). Las ventanas se cuentan hacia atrás desde el último día de datos, para que no queden ventanas incompletas. Se eligió 7 como equilibrio: con pocas ventanas el resultado depende de si esos días fueron fáciles o difíciles; con muchas se le quita demasiada historia reciente al entrenamiento.
+
+**Primer corte:** 2014-02-07. Se exigen 12 meses de historia desde el inicio del dataset filtrado (2013-02-07), para que el modelo haya visto cada mes del año al menos una vez antes de predecir.
+
+**Último corte:** 2017-05-28. Su ventana de validación termina el 2017-06-06, el día anterior al inicio del test, sin superponerse.
+
+**10 cortes con separación pareja** (cada 134 días). Como 134 días no divide al año, cada corte cae en un mes distinto, diciembre incluido. Se descartó una separación que se fuera achicando hacia el final (saltos de 6, 4 y 3 meses): como esos saltos dividen al año, los cortes volvían siempre al mismo mes (febrero aparecía 4 veces y diciembre ninguna) y dejaban sin evaluar el período más reciente.
+
+**Implementación:** `src/generar_cortes.py` calcula los cortes y el inicio del test; `src/separar_corte.py` divide los datos para un corte dado.
+
 
 ## Métrica de evaluación
 
@@ -287,29 +316,3 @@ Unicidad de la combinación date, store_number, family: ningún join duplicó fi
 not_null en work_day, oil_price_filled y month_number: como son columnas sin nulos legítimos, un nulo indicaría que su join no encontró pareja.
 
 El join con int_lags no se puede verificar así, porque sus columnas tienen nulos legítimos. Queda cubierto porque int_lags tiene la misma clave y la misma cantidad de filas que el panel, con su propio test de unicidad.
-
-### Limitación conocida: selección con información del período completo
-
-**Qué:** el criterio del 90% de días en cero se calculó sobre todo el período 2013-2017, y con esa lista fija se excluyen las 173 series del entrenamiento.
-
-**Por qué importa:** en el backtesting, cada corte simula un momento del pasado. Pero la lista de series excluidas se armó mirando también datos posteriores a ese momento. Una serie que vendía bien al principio y después dejó de vender quedaría excluida en un corte donde todavía no había forma de saberlo.
-
-**Magnitud:** afecta qué series se evalúan en cada corte, no lo que aprende el modelo. Se espera un efecto chico, ya que la mayoría de estas series son de baja rotación durante todo el período.
-
-**En producción no aplica:** cuando el pipeline corra, el criterio se calcula con la historia disponible hasta ese día, que es información legítima.
-
-**Posible solución:** recalcular el criterio dentro de cada corte del backtesting, usando solo los datos anteriores a ese corte. Se evalúa al diseñar el esquema walk-forward.
-
-### Fechas concretas del esquema
-
-**Definición de corte.** El corte es el primer día que se predice. Para cada corte se entrena con todas las fechas anteriores (`date < corte`) y se valida sobre el corte y los 9 días siguientes. Se usa la convención de incluir el inicio y excluir el final para evitar errores de un día en los bordes.
-
-**Test final:** del 2017-06-07 al 2017-08-15, 7 ventanas de 10 días (70 días). Las ventanas se cuentan hacia atrás desde el último día de datos, para que no queden ventanas incompletas. Se eligió 7 como equilibrio: con pocas ventanas el resultado depende de si esos días fueron fáciles o difíciles; con muchas se le quita demasiada historia reciente al entrenamiento.
-
-**Primer corte:** 2014-02-07. Se exigen 12 meses de historia desde el inicio del dataset filtrado (2013-02-07), para que el modelo haya visto cada mes del año al menos una vez antes de predecir.
-
-**Último corte:** 2017-05-28. Su ventana de validación termina el 2017-06-06, el día anterior al inicio del test, sin superponerse.
-
-**10 cortes con separación pareja** (cada 134 días). Como 134 días no divide al año, cada corte cae en un mes distinto, diciembre incluido. Se descartó una separación que se fuera achicando hacia el final (saltos de 6, 4 y 3 meses): como esos saltos dividen al año, los cortes volvían siempre al mismo mes (febrero aparecía 4 veces y diciembre ninguna) y dejaban sin evaluar el período más reciente.
-
-**Implementación:** `src/generar_cortes.py` calcula los cortes y el inicio del test; `src/separar_corte.py` divide los datos para un corte dado.
