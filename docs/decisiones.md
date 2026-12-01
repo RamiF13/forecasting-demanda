@@ -95,7 +95,7 @@ Se descartan MAPE (explota con ceros), MAE y RMSE (sensibles a la escala, un err
 
 WMAPE mide la magnitud del error, no su dirección. Un modelo puede tener buen WMAPE y aun así quedarse corto de forma sistemática. De hecho, WMAPE por sí sola puede premiar a un modelo que subestima, porque predecir bajo reduce el error absoluto en series con muchos ceros.
 
-Como criterio de negocio se prioriza la disponibilidad: es preferible pasarse (sobrestock, con su costo de inventario) antes que quedarse corto (quiebre y venta perdida). Por eso se mide el bias como control: la suma de los errores con signo. Un bias negativo indica que el modelo subestima de forma sistemática, lo que hay que evitar.
+Como criterio de negocio se prioriza la disponibilidad: es preferible pasarse (sobrestock, con su costo de inventario) antes que quedarse corto (quiebre y venta perdida). Por eso se mide el bias como control: la suma de los errores con signo (predicción menos real), dividida por el total de ventas reales, para expresarlo como porcentaje comparable entre cortes, igual que WMAPE. Un bias negativo indica que el modelo subestima de forma sistemática, lo que hay que evitar.
 
 El modelo se elige por WMAPE; el bias verifica que el modelo elegido no viole la preferencia de disponibilidad. No se usa una segunda métrica de magnitud (MAE, RMSE) porque medirían lo mismo que WMAPE con peores propiedades ante ceros; bias no es redundante porque mide dirección, no tamaño.
 
