@@ -109,6 +109,21 @@ Antes de entrenar cualquier modelo de ML, se definen baselines triviales. Su fun
 
 Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea directa. La progresión naive simple -> naive estacional -> modelo de ML permite mostrar que cada capa de sofisticación aporta una mejora medible.
 
+### Resultados sobre los 10 cortes de validación
+
+| Baseline | WMAPE promedio | Bias promedio |
+|---|---|---|
+| Naive simple | 32,9% | +0,1% |
+| Naive estacional | 21,1% | -1,0% |
+
+**Vara del modelo:** el naive estacional, con 21,1% de WMAPE. Capturar el patrón semanal reduce el error casi 12 puntos respecto del naive simple, porque el día de la semana pesa mucho en las ventas (el domingo vende en promedio un 63% más que el jueves).
+
+**Ambos respetan el horizonte:** solo usan información anterior al corte. El naive simple repite el último día conocido en los 10 días de la ventana; el naive estacional toma cada día de la semana de la última semana conocida, sin mirar días de la propia ventana.
+
+**El bias promedio engaña.** Por corte, el bias del naive simple va de -18,9% a +41,9%, y el del estacional de -13,6% a +19,3%. Los cortes donde se pasa compensan los cortes donde se queda corto, y el promedio queda cerca de cero. Para comparar contra el modelo se mira también el bias de cada corte, no solo el promedio.
+
+**Implementación:** `src/baselines.py` (`naive_simple` y `naive_estacional`).
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
