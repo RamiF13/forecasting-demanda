@@ -124,6 +124,20 @@ Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea dire
 
 **Implementación:** `src/baselines.py` (`naive_simple` y `naive_estacional`).
 
+## Modelo: LightGBM
+
+**Familia elegida: árboles con gradient boosting.** Se combinan cientos de árboles en secuencia, donde cada uno corrige los errores de los anteriores. Se descartó un árbol de decisión único porque tiende a sobreajustar.
+
+**Por qué no un modelo lineal:** necesitaría one-hot encoding de tienda, familia y día de la semana, transformar onpromotion por su sesgo (80% de ceros, cola hasta 741), y no capta interacciones por sí solo (por ejemplo, que el domingo pesa distinto según la familia). Los árboles resuelven las tres cosas sin transformaciones.
+
+**Por qué LightGBM y no XGBoost, CatBoost o Random Forest:** entre los modelos de boosting la diferencia de precisión esperada es chica. Lo que define la elección es la velocidad: el modelo se entrena una vez por corte (10 por experimento) y en varios experimentos, y LightGBM es el más rápido con 2,6 millones de filas. Random Forest se descartó porque entrena los árboles en paralelo y no en secuencia, y suele rendir por debajo del boosting en este tipo de problema.
+
+**Consecuencias para las features:**
+- Tienda, familia y día de la semana van como variables categóricas nativas, sin one-hot.
+- onpromotion va cruda: un árbol solo usa el orden de los valores, así que una transformación logarítmica no cambiaría sus cortes. Esto cierra lo que había quedado pendiente en la sección de onpromotion.
+
+**Limitación conocida: no extrapola.** La predicción de un árbol es el promedio de ventas del entrenamiento que cayeron en la misma hoja, así que no puede superar el máximo visto. Se mitiga porque los lags ubican cada serie en su nivel y el entrenamiento cubre 1609 series de tamaños muy distintos. Si el análisis de errores mostrara que es un problema, la alternativa es predecir el cambio respecto del lag en vez de la venta.
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
