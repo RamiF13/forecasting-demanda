@@ -138,6 +138,29 @@ Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea dire
 
 **Limitación conocida: no extrapola.** La predicción de un árbol es el promedio de ventas del entrenamiento que cayeron en la misma hoja, así que no puede superar el máximo visto. Se mitiga porque los lags ubican cada serie en su nivel y el entrenamiento cubre 1609 series de tamaños muy distintos. Si el análisis de errores mostrara que es un problema, la alternativa es predecir el cambio respecto del lag en vez de la venta.
 
+### Resultados del primer modelo sobre los 10 cortes
+
+Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicciones negativas llevadas a 0.
+
+| Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
+|---|---|---|---|
+| Naive simple | 32,9% | +0,1% | 18,3% |
+| Naive estacional (vara) | 21,1% | −1,0% | 7,8% |
+| **LightGBM** | **17,8%** | **+1,0%** | **4,2%** |
+
+**Supera la vara:** 3,3 puntos menos de WMAPE que el naive estacional (un 16% menos de error relativo), y le gana en 8 de los 10 cortes. Pierde en 2014-02-07 (31,0% contra 24,8%), el corte con menos historia (un año), y en 2017-01-14 (19,7% contra 12,0%).
+
+**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+18,9%), se mantiene entre −6,6% y +3,7%.
+
+**La semilla mueve los resultados por corte.** Con semilla 42 el primer corte dio 29,1% y con 13 dio 31,0%; el promedio pasó de 17,7% a 17,8%. Al comparar experimentos se mira el promedio de los 10 cortes, no diferencias chicas en un corte.
+
+**Preguntas abiertas para el análisis de errores (7.9):**
+- Predicciones negativas: en el primer corte, cerca del 10% de las predicciones salieron negativas (mínimo −139). Candidato: un objetivo como tweedie o poisson.
+- Por qué pierde en 2017-01-14, un corte con mucha historia donde el naive estacional anduvo muy bien.
+- Los últimos tres cortes tienen bias negativo (−6,6%, −2,8%, −2,7%): verificar si es una tendencia a quedarse corto.
+
+**Implementación:** `src/modelo.py` (`lightgbm_default`).
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
