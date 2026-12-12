@@ -109,21 +109,28 @@ Antes de entrenar cualquier modelo de ML, se definen baselines triviales. Su fun
 
 Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea directa. La progresión naive simple -> naive estacional -> modelo de ML permite mostrar que cada capa de sofisticación aporta una mejora medible.
 
-### Resultados sobre los 10 cortes de validación
+### Resultados del primer modelo sobre los 10 cortes
 
-| Baseline | WMAPE promedio | Bias promedio |
-|---|---|---|
-| Naive simple | 32,9% | +0,1% |
-| Naive estacional | 21,1% | -1,0% |
+Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicciones negativas llevadas a 0.
 
-**Vara del modelo:** el naive estacional, con 21,1% de WMAPE. Capturar el patrón semanal reduce el error casi 12 puntos respecto del naive simple, porque el día de la semana pesa mucho en las ventas (el domingo vende en promedio un 63% más que el jueves).
+| Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
+|---|---|---|---|
+| Naive simple | 32,9% | +0,1% | 18,3% |
+| Naive estacional (vara) | 21,1% | −1,0% | 7,8% |
+| **LightGBM** | **17,9%** | **+0,9%** | **4,2%** |
 
-**Ambos respetan el horizonte:** solo usan información anterior al corte. El naive simple repite el último día conocido en los 10 días de la ventana; el naive estacional toma cada día de la semana de la última semana conocida, sin mirar días de la propia ventana.
+**Supera la vara:** 3,2 puntos menos de WMAPE que el naive estacional (un 15% menos de error relativo), y le gana en 8 de los 10 cortes. Pierde en 2014-02-07 (31,1% contra 24,8%), el corte con menos historia (un año), y en 2017-01-14 (19,8% contra 12,0%).
 
-**El bias promedio engaña.** Por corte, el bias del naive simple va de -18,9% a +41,9%, y el del estacional de -13,6% a +19,3%. Los cortes donde se pasa compensan los cortes donde se queda corto, y el promedio queda cerca de cero. Para comparar contra el modelo se mira también el bias de cada corte, no solo el promedio.
+**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+17,7%), se mantiene entre −6,1% y +3,8%.
 
-**Implementación:** `src/baselines.py` (`naive_simple` y `naive_estacional`).
+**Reproducibilidad: el orden de las filas importa.** La primera versión de `cargar_mart` leía el mart sin `ORDER BY`, y Postgres no garantiza el orden de las filas. Los baselines no dependen del orden, pero LightGBM sí (los bins de cada feature se arman a partir de una muestra de filas por posición), así que el mismo código daba resultados distintos en cada sesión (17,7% y 17,8% en corridas previas). Se agregó `ORDER BY date, store_number, family` a la consulta y se verificó que dos corridas con el kernel reiniciado dan resultados idénticos. Los números de esta sección corresponden a la versión ordenada. La comparación anterior entre semillas (13 y 42) quedó invalidada, porque se hizo sin orden fijo y no se puede separar el efecto de la semilla del efecto del orden.
 
+**Preguntas abiertas para el análisis de errores (7.9):**
+- Predicciones negativas: en el primer corte, el 9,4% de las predicciones salieron negativas (mínimo −2,8). Candidato: un objetivo como tweedie o poisson.
+- Por qué pierde en 2017-01-14, un corte con mucha historia donde el naive estacional anduvo muy bien.
+- Los últimos tres cortes tienen bias negativo (−6,1%, −3,8%, −3,0%): verificar si es una tendencia a quedarse corto.
+
+**Implementación:** `src/modelo.py` (`lightgbm_default`).
 ## Modelo: LightGBM
 
 **Familia elegida: árboles con gradient boosting.** Se combinan cientos de árboles en secuencia, donde cada uno corrige los errores de los anteriores. Se descartó un árbol de decisión único porque tiende a sobreajustar.
