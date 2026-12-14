@@ -168,6 +168,28 @@ Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicc
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`).
 
+### Decisión: uno o dos modelos (lag_7)
+
+lag_7 solo es válido para predecir los días 1 a 7 del horizonte (ver la sección de lags). Se evaluó si conviene un modelo único sin lag_7 para los 10 días, o dos modelos: uno con lag_7 para los días 1 a 7 y otro sin lag_7 para los días 8 a 10.
+
+**Cómo se comparó.** En la opción de dos modelos, el de los días 8 a 10 es idéntico al modelo único (mismas features, mismos datos, misma semilla), así que en esos días las predicciones coinciden. La comparación se hace solo sobre los días 1 a 7, con el WMAPE de esos días en cada corte. El WMAPE de 10 días del modelo con lag_7 no se usa: en los días 8 a 10, lag_7 toma ventas reales de la propia validación.
+
+| Modelo | WMAPE días 1 a 7 (promedio de 10 cortes) |
+|---|---|
+| Naive estacional | 22,1% |
+| LightGBM sin lag_7 | 18,4% |
+| **LightGBM con lag_7** | **17,7%** |
+
+**Resultado por corte.** Con lag_7 gana claro en 5 cortes, empata en 3 (diferencias menores a 0,1 puntos) y pierde en 2: 2014-06-21 (+1,9 puntos) y 2016-04-21 (+7,6 puntos, de 23,4% a 31,0%).
+
+**La pérdida grande tiene causa externa.** El 16/04/2016 hubo un terremoto en Manabí. Las ventas de los días siguientes se dispararon (el lunes 18 se vendió el doble que el lunes anterior) y para el 25 ya habían vuelto a su nivel normal. lag_7 copió la semana del pico a una semana normal y el modelo sobreestimó.
+
+**Decisión: dos modelos.** Días 1 a 7 con lag_7, días 8 a 10 sin lag_7. La mejora es consistente en los cortes sin shocks, y la pérdida de 2016-04-21 se explica por un evento puntual.
+
+**Limitación conocida.** Cuando la semana previa a la predicción es anómala (un shock, un evento fuera de lo común), el modelo con lag_7 arrastra esa anomalía y amplifica el error. En términos de negocio, después de un pico el gerente pediría de más. Se revisa en el análisis de errores.
+
+**Implementación:** parámetro `con_lag7` en `separar_X_y` (`src/features.py`) y en `lightgbm_default` (`src/modelo.py`), con `False` por defecto.
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
