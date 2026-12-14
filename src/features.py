@@ -11,6 +11,9 @@ def preparar_features(df):
     return df.astype({col: 'category' for col in COLUMNAS_CATEGORICAS})
 
 
-def separar_X_y(df):
-    """Recibe un DataFrame preparado y devuelve las features (X) y el target (y)."""
-    return df[COLUMNAS_CATEGORICAS + COLUMNAS_NUMERICAS], df['sales']
+def separar_X_y(df, con_lag7=False):
+    """Recibe un DataFrame preparado y devuelve las features (X) y el target (y). Con con_lag7=True suma lag_7, válido solo para los días 1 a 7 del horizonte."""
+    columnas = COLUMNAS_CATEGORICAS + COLUMNAS_NUMERICAS
+    if con_lag7:
+        columnas = columnas + ['lag_7']
+    return df[columnas], df['sales']
