@@ -111,3 +111,39 @@ desagregación más fino es `family`, con 33 categorías (BEVERAGES, DAIRY,
 PRODUCE, entre otras.). `store_nbr` identifica cada tienda de forma individual 
 (54 tiendas), sin agregación por ciudad ni cluster.
 
+## Ceros falsos en train.csv
+
+Detectado durante el análisis de errores del modelo (`notebooks/03_analisis_errores.ipynb`), no en la auditoría inicial.
+
+### Hallazgo
+Una parte de las ventas en cero de `train.csv` no representa demanda nula: son períodos sin registro o sin el producto a la venta. La evidencia es que la proporción de filas en cero se mueve en espejo con la venta media mensual (en 2013 ronda el 44% de las filas; desde fines de 2015 baja de 10%), y que esos ceros aparecen en bloques que no se explican por la demanda:
+
+- **Series sin lanzar:** series tienda × familia en cero hasta su primera venta. Incluye siete tiendas (20, 21, 22, 29, 36, 42 y 53) que abrieron entre mayo de 2013 y octubre de 2015, y familias que una tienda empezó a vender después de abrir.
+- **Familias apagadas:** familias enteras con el 100% de sus filas en cero en todas las tiendas durante meses completos, mientras esas mismas tiendas venden normalmente otras familias. Por ejemplo, `HOME CARE`, `CELEBRATION`, `LADIESWEAR` y `PLAYERS AND ELECTRONICS` en febrero de 2014 y abril de 2015. Once familias tienen entre 16 y 45 meses así.
+- **Apagones parciales:** una familia en cero en un grupo de tiendas, que se prende y apaga mes a mes. Por ejemplo, `PRODUCE` en las tiendas 9 a 19 y otras: 100% de ceros en diciembre de 2013, febrero y abril de 2014, y venta normal en enero y marzo.
+
+Se descartó que fueran cierres de tienda (ese mismo día la tienda vendía otras familias) o diferencias por zona (la misma tienda alterna meses con y sin venta).
+
+### Causa
+No está documentada en la descripción del dataset. Hipótesis: períodos sin registro que quedaron como cero al completar la grilla fecha × tienda × familia. No se puede confirmar con los datos disponibles.
+
+### Regla de detección
+Una fila es un cero falso si cumple alguna de estas condiciones:
+
+1. **Serie sin lanzar:** la fecha es anterior a la primera venta de esa tienda × familia.
+2. **Apagón:** la serie tiene todo el mes en cero, la tienda vendió otras familias ese mes, y la mediana de venta mensual de la serie es de al menos 10 unidades.
+
+El umbral de volumen evita marcar meses reales sin ventas en series intermitentes: con una venta esperada de 10 unidades por mes, la probabilidad de un mes entero en cero por azar es despreciable. Se usa la mediana de todos los meses, y no el promedio de los meses con venta, porque este último infla el volumen de las series intermitentes.
+
+### Resultado
+- 407.869 filas marcadas: 15,4% del set de entrenamiento y 64,1% de sus ceros. De ellas, 303.775 son anteriores a la primera venta de su serie y 104.094 son apagones posteriores.
+- Por año: 39,3% de las filas en 2013, 21,5% en 2014, 12,0% en 2015, 0,7% en 2016 y 0,1% en 2017.
+
+### Limitaciones
+- No detecta apagones posteriores a la primera venta en series de muy bajo volumen (mediana mensual menor a 10). Afecta a familias chicas como `SCHOOL AND OFFICE SUPPLIES`, `MAGAZINES` o `BABY CARE`, que pesan menos del 0,3% del error cada una.
+- En una serie que sí estaba a la venta, los primeros días sin ventas por azar también quedan marcados como "sin lanzar". Antes de la primera venta no hay forma de distinguir un caso del otro.
+- Un mes en cero en una serie con volumen puede ser también un faltante de stock y no un problema de registro. Para el entrenamiento el tratamiento es el mismo, porque en ninguno de los dos casos el cero representa demanda.
+- El último mes del dataset (agosto de 2017) tiene solo 15 días.
+
+### Tratamiento
+Pendiente: se implementará como modelo intermedio en DBT, para que las ventas marcadas queden en nulo antes de calcular lags y medias móviles, y se excluyan del entrenamiento y de las métricas.
