@@ -4,7 +4,7 @@ WITH base AS (
         panel.store_number,
         panel.family,
         CASE
-            WHEN wd.work_day THEN panel.sales
+            WHEN wd.work_day AND NOT fz.false_zero THEN panel.sales
             ELSE NULL
         END AS sales_lag
     FROM {{ref('int_train_full')}} AS panel
@@ -12,6 +12,10 @@ WITH base AS (
         ON panel.date = wd.date
         AND panel.store_number = wd.store_number
         AND panel.family = wd.family
+    LEFT JOIN {{ref('int_false_zeros')}} AS fz
+        ON panel.date = fz.date
+        AND panel.store_number = fz.store_number
+        AND panel.family = fz.family
 )
 SELECT 
     "date",
