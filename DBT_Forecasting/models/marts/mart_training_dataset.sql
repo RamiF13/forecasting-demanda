@@ -6,6 +6,7 @@ SELECT
     panel.sales,
     panel.onpromotion,
     wd.work_day,
+    fz.false_zero,
     lags.lag_7,
     lags.lag_14,
     lags.lag_21,
@@ -29,3 +30,7 @@ SELECT
         ON panel."date" = calendar."date"
     LEFT JOIN {{ref('int_oil')}} as oil
         ON panel."date" = oil."date"
+    LEFT JOIN {{ref('int_false_zeros')}} AS fz
+        ON panel."date" = fz."date"
+        AND panel.store_number = fz.store_number
+        AND panel.family = fz.family

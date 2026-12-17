@@ -33,3 +33,7 @@ models:
       - name: month_number
         tests:
           - not_null
+      - name: false_zero
+        tests:
+          - not_null
+      
