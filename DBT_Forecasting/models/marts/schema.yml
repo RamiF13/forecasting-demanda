@@ -36,4 +36,9 @@ models:
       - name: false_zero
         tests:
           - not_null
-      
+      - name: store_type
+        tests:
+          - not_null
+      - name: cluster
+        tests:
+          - not_null

@@ -16,7 +16,9 @@ SELECT
     calendar.month_number,
     calendar.day_of_month,
     calendar.week_day,
-    oil.oil_price_filled
+    oil.oil_price_filled,
+    stores."type" AS store_type,
+    stores.cluster
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
@@ -34,3 +36,5 @@ SELECT
         ON panel."date" = fz."date"
         AND panel.store_number = fz.store_number
         AND panel.family = fz.family
+    LEFT JOIN {{ref('stg_stores')}} AS stores
+        ON panel.store_number = stores.store_number
