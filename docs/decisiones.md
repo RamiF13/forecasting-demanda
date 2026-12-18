@@ -229,6 +229,45 @@ La comparación anterior se hizo con los ceros falsos todavía en los datos (ver
 
 **Queda abierto:** si en la etapa de features alguna feature nueva le devuelve ventaja a lag_7, se vuelve a evaluar. El parámetro `con_lag7` se mantiene en el código para poder repetir la comparación.
 
+### Análisis de errores: corte 2017-01-14
+
+Es el corte donde LightGBM pierde por más contra la vara: 20,1% de WMAPE contra 12,0% del naive estacional, en un corte con mucha historia.
+
+**Causa:** la validación va del 14 al 23 de enero. Los lags (14, 21 y 28 días) y las medias móviles que usa el modelo miran entre el 8 de diciembre y el 4 de enero, o sea las fiestas de fin de año. El naive estacional copia la semana del 7 al 13 de enero, que ya es un enero normal.
+
+El efecto depende de la familia:
+
+| Familia | WMAPE LightGBM | WMAPE naive estacional | Bias LightGBM |
+|---|---|---|---|
+| `LIQUOR,WINE,BEER` | 76,1% | 29,8% | +67,7% |
+| `FROZEN FOODS` | 63,5% | 21,6% | +51,4% |
+| `BEVERAGES` | 20,4% | 11,7% | −11,1% |
+| `BREAD/BAKERY` | 20,0% | 10,1% | −11,3% |
+| `GROCERY I` | 17,3% | 10,1% | −4,1% |
+
+- En las familias que se disparan en las fiestas (bebidas alcohólicas, congelados), el modelo arrastra el pico de diciembre a enero y se pasa por mucho.
+- En las familias de consumo diario se queda corto. La causa no está verificada: puede ser la tendencia creciente o los días cerrados y atípicos de las fiestas dentro de las ventanas.
+- Los dos efectos se compensan en parte: el bias total del corte es de −3,7%.
+
+**Candidatas para corregirlo (etapa de features):** un lag de 364 días, que compara con la misma época del año anterior, y un lag de 60 días, que en enero mira un período sin fiestas.
+
+### Objetivo de LightGBM
+
+Se compararon tres funciones de pérdida sobre los 10 cortes, con el resto igual:
+
+| Objetivo | WMAPE | Bias |
+|---|---|---|
+| `regression` (por defecto) | 17,1% | −0,3% |
+| `poisson` | 17,4% | −1,4% |
+| `tweedie` | 16,4% | −3,4% |
+
+- **`poisson`** queda descartado: es peor en las dos métricas.
+- **`tweedie`** baja el WMAPE 0,7 puntos, pero la ganancia sale casi entera de dos cortes atípicos (2014-02-07, con poca historia, y 2016-04-21, el del terremoto) y pierde 3,5 puntos en 2015-07-28. Además corre las predicciones unos 3 puntos para abajo: el bias pasa a −3,4%, y en algunos cortes llega a −8%. Quedarse corto es el error más caro para el gerente, porque implica quedarse sin stock.
+
+**Decisión:** se mantiene `regression` como base. `tweedie` no se descarta: pasa a la etapa de ajuste de parámetros, junto con su `tweedie_variance_power` (por defecto 1,5). Durante la etapa de features, cada feature se evalúa con los dos objetivos.
+
+**Implementación:** parámetro `objetivo` en `lightgbm_default` (`src/modelo.py`), con `'regression'` por defecto.
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
