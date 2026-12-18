@@ -255,6 +255,10 @@ La comparación anterior se hizo con los ceros falsos todavía en los datos (ver
 
 **Queda abierto:** si en la etapa de features alguna feature nueva le devuelve ventaja a lag_7, se vuelve a evaluar. El parámetro `con_lag7` se mantiene en el código para poder repetir la comparación.
 
+**Con el universo de 1.716 series:** la ventaja de lag_7 en los días 1 a 7 pasa a 0,27 puntos (17,44% contra 17,17%), con el mismo patrón por corte: gana por 6,7 puntos en 2017-01-14 y pierde por 7,7 en 2016-04-21. En el WMAPE total del sistema, la mejora se diluye a unos 0,2 puntos. Se mantiene el modelo único.
+
+**Criterio para volver a dos modelos:** con las features finales, lag_7 tiene que mejorar el WMAPE total del sistema en al menos 0,5 puntos. Por debajo de eso, la complejidad de mantener dos modelos no compensa. Se espera que el lag de 364 días reduzca la ventaja actual, ya que la mayor ganancia de lag_7 está en el corte afectado por las fiestas de diciembre.
+
 ### Análisis de errores: corte 2017-01-14
 
 Es el corte donde LightGBM pierde por más contra la vara: 20,1% de WMAPE contra 12,0% del naive estacional, en un corte con mucha historia.
