@@ -111,6 +111,8 @@ Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea dire
 
 ### Resultados del primer modelo sobre los 10 cortes
 
+> Resultados con los ceros falsos todavía en los datos. Los vigentes están en "Resultados sin ceros falsos (vara actual)".
+
 Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicciones negativas llevadas a 0.
 
 | Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
@@ -131,6 +133,25 @@ Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicc
 - Los últimos tres cortes tienen bias negativo (−6,1%, −3,8%, −3,0%): verificar si es una tendencia a quedarse corto.
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`).
+
+### Resultados sin ceros falsos (vara actual)
+
+LightGBM con valores por defecto (semilla 13), sin lag_7, entrenado sin las filas marcadas como cero falso y evaluado sobre la validación sin esas filas. Es la referencia contra la que se compara cualquier cambio posterior.
+
+| Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
+|---|---|---|---|
+| Naive simple | 32,9% | +0,1% | 18,3% |
+| Naive estacional | 21,0% | −1,1% | 7,6% |
+| **LightGBM** | **17,1%** | **−0,3%** | **3,6%** |
+
+**Qué cambió respecto del primer modelo:** el WMAPE bajó de 17,9% a 17,1%. Casi toda la mejora está en el primer corte (2014-02-07), que pasó de 31,1% a 24,4%: es el corte con más ceros falsos en su historia de entrenamiento. Los naive casi no cambian, porque solo se modificó su validación en los cortes tempranos.
+
+**Contra la vara:** 3,9 puntos menos de WMAPE que el naive estacional (un 19% menos de error relativo). Gana en 8 de los 10 cortes y pierde en 2014-02-07 (24,4% contra 23,5%) y en 2017-01-14 (20,1% contra 12,0%).
+
+**Sesgo:** salvo el primer corte (+10,0%), se mantiene entre −6,5% y +4,7%. Los últimos tres cortes siguen con bias negativo (−6,5%, −3,7%, −2,9%). Es el efecto de la tendencia creciente de las ventas sumado a que los árboles no extrapolan, documentado en el análisis de errores.
+
+**Implementación:** `src/modelo.py` (`lightgbm_default`) y `src/separar_corte.py`.
+
 ## Modelo: LightGBM
 
 **Familia elegida: árboles con gradient boosting.** Se combinan cientos de árboles en secuencia, donde cada uno corrige los errores de los anteriores. Se descartó un árbol de decisión único porque tiende a sobreajustar.
