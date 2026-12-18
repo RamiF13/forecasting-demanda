@@ -184,11 +184,29 @@ lag_7 solo es válido para predecir los días 1 a 7 del horizonte (ver la secci�
 
 **La pérdida grande tiene causa externa.** El 16/04/2016 hubo un terremoto en Manabí. Las ventas de los días siguientes se dispararon (el lunes 18 se vendió el doble que el lunes anterior) y para el 25 ya habían vuelto a su nivel normal. lag_7 copió la semana del pico a una semana normal y el modelo sobreestimó.
 
-**Decisión: dos modelos.** Días 1 a 7 con lag_7, días 8 a 10 sin lag_7. La mejora es consistente en los cortes sin shocks, y la pérdida de 2016-04-21 se explica por un evento puntual.
+**Decisión inicial: dos modelos.** Días 1 a 7 con lag_7, días 8 a 10 sin lag_7. La mejora es consistente en los cortes sin shocks, y la pérdida de 2016-04-21 se explica por un evento puntual.
 
 **Limitación conocida.** Cuando la semana previa a la predicción es anómala (un shock, un evento fuera de lo común), el modelo con lag_7 arrastra esa anomalía y amplifica el error. En términos de negocio, después de un pico el gerente pediría de más. Se revisa en el análisis de errores.
 
 **Implementación:** parámetro `con_lag7` en `separar_X_y` (`src/features.py`) y en `lightgbm_default` (`src/modelo.py`), con `False` por defecto.
+
+### Revisión: modelo único sin lag_7
+
+La comparación anterior se hizo con los ceros falsos todavía en los datos (ver `datos.md`, sección "Ceros falsos en train.csv"). Al excluirlos del cálculo de lags y medias, del entrenamiento y de la validación, se repitió la comparación sobre los días 1 a 7.
+
+| Modelo | WMAPE días 1 a 7 (promedio de 10 cortes) |
+|---|---|
+| Naive estacional | 22,0% |
+| LightGBM sin lag_7 | 17,50% |
+| LightGBM con lag_7 | 17,44% |
+
+**La ventaja de lag_7 casi desaparece:** pasa de 0,7 puntos a 0,06. Corte por corte, con lag_7 gana claro en 5 cortes (2017-01-14 por 6,6 puntos), empata en 2 y pierde en 3, entre ellos 2016-04-21 por 9,3 puntos (el corte del terremoto).
+
+**Hipótesis (no verificada):** parte de la ventaja original venía de los ceros falsos. lag_7 se recuperaba más rápido después de un apagón porque miraba la semana anterior, mientras los lags más largos todavía arrastraban ceros. Con lags que ignoran los ceros falsos, esa ventaja deja de existir.
+
+**Decisión: modelo único sin lag_7.** Una mejora promedio de 0,06 puntos no justifica mantener dos modelos (doble entrenamiento, más código y más puntos de falla), y además se elimina la sensibilidad a semanas anómalas. Se descartó volver a calcular lag_7 con los ceros falsos: le enseñaría al modelo a predecir de menos justo después de cada apagón, imitando un artefacto del dato y no la demanda.
+
+**Queda abierto:** si en la etapa de features alguna feature nueva le devuelve ventaja a lag_7, se vuelve a evaluar. El parámetro `con_lag7` se mantiene en el código para poder repetir la comparación.
 
 ## Supuestos de inventario
 
