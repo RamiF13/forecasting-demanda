@@ -49,6 +49,20 @@ Ambos parámetros son supuestos ficticios explícitos del caso de uso, no datos 
 
 **Posible solución:** recalcular el criterio dentro de cada corte del backtesting, usando solo los datos anteriores a ese corte. Se evalúa al diseñar el esquema walk-forward.
 
+### Revisión: proporción de ceros sin contar los ceros falsos
+
+Al detectar los ceros falsos (ver `datos.md`), se vio que el criterio del 90% los contaba como ceros reales. Una serie que vende todos los días pero tiene años previos a su lanzamiento quedaba excluida como si casi no vendiera.
+
+**Cambio:** la proporción de ceros de cada serie se calcula solo sobre sus días reales, sin contar las filas marcadas como cero falso. El umbral del 90% no cambia.
+
+**Resultado:** de las 173 series excluidas, 107 pasan a entrar al modelo y 66 siguen excluidas. Ninguna de las que entraban queda afuera.
+
+- La mayoría de las 107 son series chicas (la mitad vendió 266 unidades o menos en toda su historia), de familias como `BABY CARE`, `BOOKS` y `SCHOOL AND OFFICE SUPPLIES`.
+- El caso que motivó el cambio es la **tienda 52**, que abrió el 20 de abril de 2017. Con 118 días de vida en un período de más de 4 años, todas sus familias superaban el 90% de ceros y la tienda quedaba excluida entera, incluidas series como `GROCERY I` (736.213 unidades vendidas, prácticamente sin días en cero). Con el criterio anterior, el sistema no habría generado pronósticos para una tienda abierta durante el test.
+
+**Efecto sobre las series que ya entraban:** sobre las 1.609 series originales, el WMAPE pasó de 17,10% a 17,02%. Sumar las nuevas no las perjudicó.
+
+**Implementación:** `src/filtrar_entrenamiento.py`.
 
 ## Ventana de validación temporal
 
@@ -111,7 +125,7 @@ Ambos se miden con WMAPE, igual que el modelo, para que la comparación sea dire
 
 ### Resultados del primer modelo sobre los 10 cortes
 
-> Resultados con los ceros falsos todavía en los datos. Los vigentes están en "Resultados sin ceros falsos (vara actual)".
+> Resultados con el universo de 1.609 series. Los vigentes están en "Resultados con el universo de 1.716 series".
 
 Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicciones negativas llevadas a 0.
 
@@ -133,6 +147,18 @@ Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicc
 - Los últimos tres cortes tienen bias negativo (−6,1%, −3,8%, −3,0%): verificar si es una tendencia a quedarse corto.
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`).
+
+### Resultados con el universo de 1.716 series (vara actual)
+
+Mismo modelo y misma validación que la sección anterior, con el filtro de series corregido (ver "Revisión: proporción de ceros sin contar los ceros falsos").
+
+| Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
+|---|---|---|---|
+| Naive simple | 32,9% | +0,1% | 18,3% |
+| Naive estacional | 21,0% | −1,1% | 7,6% |
+| **LightGBM** | **17,0%** | **+0,1%** | **3,5%** |
+
+**Contra la vara:** 4,0 puntos menos de WMAPE que el naive estacional (un 19% menos de error relativo). Gana en 9 de los 10 cortes; solo pierde en 2017-01-14 (20,2% contra 12,0%), por los lags que miran las fiestas de diciembre (ver "Análisis de errores: corte 2017-01-14").
 
 ### Resultados sin ceros falsos (vara actual)
 
