@@ -505,3 +505,15 @@ Unicidad de la combinación date, store_number, family: ningún join duplicó fi
 not_null en work_day, oil_price_filled y month_number: como son columnas sin nulos legítimos, un nulo indicaría que su join no encontró pareja.
 
 El join con int_lags no se puede verificar así, porque sus columnas tienen nulos legítimos. Queda cubierto porque int_lags tiene la misma clave y la misma cantidad de filas que el panel, con su propio test de unicidad.
+
+## Pruebas de features
+
+Cada feature se prueba por separado contra la vara (LightGBM con 1.716 series, 17,03% de WMAPE con `regression`), con los dos objetivos. Notebook: `notebooks/04_features.ipynb`.
+
+**Criterio de aceptación:** mejorar el WMAPE de `regression` en al menos 0,1 puntos sin empeorar el bias en más de 0,5 puntos. Diferencias menores pueden ser ruido de la semilla.
+
+| Feature | WMAPE regression | WMAPE tweedie | Bias regression | Decisión |
+|---|---|---|---|---|
+| Tipo y cluster de tienda | 16,95% (−0,09) | 16,29% (−0,01) | −0,20% (antes +0,08%) | Descartada |
+
+**Tipo y cluster de tienda:** la motivación fue ayudar a tiendas nuevas como la 52. En el último corte, su WMAPE empeoró de 8,75% a 9,26%. El modelo base ya la predice bien (llevaba 38 días abierta, con lags propios). El efecto esperado estaría en los primeros días tras una apertura, que ningún corte cubre.
