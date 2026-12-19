@@ -4,8 +4,7 @@ COLUMNAS_NUMERICAS = [
     'onpromotion', 'work_day', 'lag_14', 'lag_21', 'lag_28',
     'avg_7', 'avg_28', 'month_number', 'day_of_month', 'oil_price_filled',
 ]
-CATEGORICAS_CANDIDATAS = ['store_type', 'cluster']
-
+CATEGORICAS_CANDIDATAS = ['store_type', 'cluster', 'day_type']
 
 def preparar_features(df):
     """Recibe el DataFrame filtrado y devuelve una copia con las columnas categóricas (las del modelo y las candidatas) convertidas al tipo category."""

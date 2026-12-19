@@ -46,5 +46,13 @@ SELECT
     LAG(sales_lag, 28) OVER(
         PARTITION BY store_number, family
         ORDER BY "date"
-    ) AS lag_28
+    ) AS lag_28,
+    LAG(sales_lag, 60) OVER(
+        PARTITION BY store_number, family
+        ORDER BY "date"
+    ) AS lag_60,
+    LAG(sales_lag, 364) OVER(
+        PARTITION BY store_number, family
+        ORDER BY "date"
+    ) AS lag_364
 FROM base

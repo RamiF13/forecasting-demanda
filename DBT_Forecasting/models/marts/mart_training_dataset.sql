@@ -13,12 +13,15 @@ SELECT
     lags.lag_28,
     lags.avg_7,
     lags.avg_28,
+    lags.lag_60,
+    lags.lag_364,
     calendar.month_number,
     calendar.day_of_month,
     calendar.week_day,
     oil.oil_price_filled,
     stores."type" AS store_type,
-    stores.cluster
+    stores.cluster,
+    dt.day_type
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
@@ -38,3 +41,6 @@ SELECT
         AND panel.family = fz.family
     LEFT JOIN {{ref('stg_stores')}} AS stores
         ON panel.store_number = stores.store_number
+    LEFT JOIN {{ref('int_day_type')}} AS dt
+        ON panel."date" = dt."date"
+        AND panel.store_number = dt.store_number

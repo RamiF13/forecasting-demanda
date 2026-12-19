@@ -42,3 +42,6 @@ models:
       - name: cluster
         tests:
           - not_null
+      - name: day_type
+        tests:
+          - not_null

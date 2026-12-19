@@ -124,3 +124,18 @@ models:
       - name: false_zero
         tests:
           - not_null
+
+  - name: int_day_type
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - date
+              - store_number
+    columns:
+      - name: day_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Holiday', 'Bridge', 'Additional', 'Event', 'Work Day', 'Normal']
