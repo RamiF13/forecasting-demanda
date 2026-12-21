@@ -298,6 +298,27 @@ Se compararon tres funciones de pérdida sobre los 10 cortes, con el resto igual
 
 **Implementación:** parámetro `objetivo` en `lightgbm_default` (`src/modelo.py`), con `'regression'` por defecto.
 
+### Revisión: cambio a tweedie con variance power 1,3
+
+Durante las pruebas de features, `tweedie` mejoró más que `regression` en casi todas las rondas. Si las features se seguían aceptando o descartando según `regression`, se corría el riesgo de tirar justo las que le sirven al objetivo que mejor rinde. Por eso se adelantó la prueba de `tweedie_variance_power`, que estaba prevista para el ajuste de parámetros. Se hizo sobre la base con `lag_364`:
+
+| Objetivo | WMAPE | Bias |
+|---|---|---|
+| `regression` | 16,47% | −0,48% |
+| `tweedie` 1,1 | 16,02% | −3,19% |
+| **`tweedie` 1,3** | **15,57%** | **−1,80%** |
+| `tweedie` 1,5 (por defecto) | 15,77% | −2,40% |
+| `tweedie` 1,7 | 16,51% | −3,31% |
+| `tweedie` 1,9 | 17,62% | −4,17% |
+
+**Decisión:** `tweedie` con variance power 1,3 pasa a ser el objetivo principal. Es el mejor valor en las dos métricas entre los de `tweedie`, y baja el WMAPE 0,9 puntos respecto de `regression`.
+
+**El costo es el bias:** −1,80% contra −0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o en el hito 8. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
+
+`regression` se sigue evaluando en cada prueba, como referencia.
+
+**Implementación:** diccionario `CONFIGS` en `notebooks/04_features.ipynb` y parámetro `params` en `lightgbm_default` (`src/modelo.py`).
+
 ## Supuestos de inventario
 
 El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir uno en otro se declaran supuestos explícitos del caso ficticio, todos configurables:
@@ -508,20 +529,36 @@ El join con int_lags no se puede verificar así, porque sus columnas tienen nulo
 
 ## Pruebas de features
 
-Cada feature se prueba por separado contra la base vigente, con los dos objetivos: la base arranca en la vara (LightGBM con 1.716 series, 17,03% de WMAPE con `regression`) y suma las features aceptadas en cada ronda. Notebook: `notebooks/04_features.ipynb`.
-**Criterio de aceptación:** mejorar el WMAPE de `regression` en al menos 0,1 puntos sin empeorar el bias en más de 0,5 puntos. Diferencias menores pueden ser ruido de la semilla.
+Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM con 1.716 series) y suma las features aceptadas en cada ronda. Notebook: `notebooks/04_features.ipynb`.
 
-| Ronda | Base | Feature | WMAPE regression | WMAPE tweedie | Bias regression | Decisión |
+**Criterio de aceptación:** mejorar el WMAPE de `tweedie` 1,3 en al menos 0,1 puntos, sin que el bias se aleje de cero más de 0,5 puntos respecto de la base. Diferencias menores pueden ser ruido de la semilla. El criterio era inicialmente sobre `regression`; con el cambio de objetivo (ver "Revisión: cambio a tweedie con variance power 1,3"), todas las rondas se volvieron a evaluar con `tweedie` 1,3. `regression` se muestra como referencia.
+
+| Ronda | Base | Feature | WMAPE tweedie | Bias tweedie | WMAPE regression | Decisión |
 |---|---|---|---|---|---|---|
-| 1 | original (17,03%) | Tipo y cluster de tienda | 16,95% (−0,09) | 16,29% (−0,01) | −0,20% | Descartada |
-| 1 | original (17,03%) | Lag 60 | 17,23% (+0,20) | 16,07% (−0,22) | +0,35% | Descartada |
-| 1 | original (17,03%) | **Lag 364** | **16,47% (−0,56)** | **15,77% (−0,52)** | −0,48% | **Aceptada** |
-| 2 | con lag 364 (16,47%) | Tipo de día | 16,46% (−0,01) | 15,65% (−0,12) | −0,33% | Descartada |
+| 1 | original (16,30%) | Tipo y cluster de tienda | 16,28% (−0,02) | −3,12% | 16,95% (−0,09) | Descartada |
+| 1 | original (16,30%) | Lag 60 | 15,62% (−0,68) | −1,66% | 17,23% (+0,20) | Se vuelve a probar en la ronda 2 |
+| 1 | original (16,30%) | **Lag 364** | **15,57% (−0,73)** | −1,80% | 16,47% (−0,56) | **Aceptada** |
+| 2 | lag 364 (15,57%) | Tipo de día | 15,29% (−0,28) | −2,22% | 16,46% (−0,01) | Pasa |
+| 2 | lag 364 (15,57%) | Lag 60 | 15,41% (−0,16) | −2,03% | 16,41% (−0,06) | Pasa |
+| 2 | lag 364 (15,57%) | Intensidad de promo | 15,56% (−0,01) | −2,80% | 16,62% (+0,15) | Descartada |
+| 2 | lag 364 (15,57%) | Promos de la tienda | 15,48% (−0,09) | −2,13% | 16,68% (+0,20) | Descartada |
+| 3 | lag 364 (15,57%) | **Tipo de día + lag 60** | **15,14% (−0,43)** | −1,45% | 16,49% (+0,02) | **Aceptadas** |
+| 4 | lag 364 + tipo de día + lag 60 (15,14%) | Temporada escolar | 15,16% (+0,02) | −1,94% | 16,32% (−0,17) | Descartada |
 
-**Tipo y cluster de tienda:** la motivación fue ayudar a tiendas nuevas como la 52. En el último corte, su WMAPE empeoró de 8,75% a 9,26%. El modelo base ya la predice bien (llevaba 38 días abierta, con lags propios). El efecto esperado estaría en los primeros días tras una apertura, que ningún corte cubre.
+**Base vigente:** `lag_364`, `day_type` y `lag_60`, con 15,14% de WMAPE y −1,45% de bias en `tweedie` 1,3.
 
-**Lag 364:** la venta de 52 semanas atrás, que cae el mismo día de la semana. Mejora más de medio punto con los dos objetivos. Se esperaba que ayudara en el corte 2017-01-14, al darle al modelo la referencia de la misma época del año anterior en lugar de solo las semanas de fiestas (no se verificó corte por corte). Desde esta prueba, la base incluye `lag_364`.
+**Tipo y cluster de tienda:** la motivación fue ayudar a tiendas nuevas como la 52. En el último corte, su WMAPE empeoró de 8,75% a 9,26%. El modelo base ya la predice bien (llevaba 38 días abierta, con lags propios). El efecto esperado estaría en los primeros días tras una apertura, que ningún corte cubre. Además, son atributos fijos de cada tienda que `store_number` ya contiene.
 
-**Lag 60:** con `regression` empeora y con `tweedie` mejora. Que el resultado vaya para lados opuestos según el objetivo sugiere ruido más que información.
+**Lag 364:** la venta de 52 semanas atrás, que cae el mismo día de la semana. Es la que más mejora con los dos objetivos. Se esperaba que ayudara en el corte 2017-01-14, al darle al modelo la referencia de la misma época del año anterior en lugar de solo las semanas de fiestas (no se verificó corte por corte).
 
-**Tipo de día:** distingue feriado, puente, día adicional, evento y día normal (`int_day_type`), excluyendo los días del terremoto, que no se conocían de antemano. No mejora con `regression`. Limitación: los días donde más debería aportar (los "Additional" previos a Navidad) no caen en ninguna ventana de validación ni en el test, así que su efecto no se puede medir con el esquema actual.
+**Lag 60:** solo, mejora 0,68 puntos; sobre la base con lag 364, 0,16. Buena parte de lo que aportaba (una referencia alejada de las fiestas) ya la cubre el lag 364.
+
+**Tipo de día:** distingue feriado, puente, día adicional, evento y día normal (`int_day_type`), excluyendo los días del terremoto, que no se conocían de antemano. Mejora con `tweedie` pero no con `regression`. Limitación: los días donde más debería aportar (los "Additional" previos a Navidad) no caen en ninguna ventana de validación ni en el test.
+
+**Tipo de día + lag 60:** cada una pasaba el criterio por separado, pero sus mejoras no tenían por qué sumarse. Juntas mejoran 0,43 puntos, 0,15 más que la mejor de las dos sola, y el bias se acerca a cero (de −1,80% a −1,45%), cuando cada una por separado lo empeoraba.
+
+**Promos:** `promo_intensity` (promos del día respecto del promedio de las 4 semanas anteriores de la serie) y `store_promotions` (total de promos de la tienda ese día), en `int_promos`. Ninguna pasa el criterio. Con `tweedie` 1,5, la intensidad mejoraba 0,31 puntos; con 1,3, nada: la mejora dependía del parámetro, así que no era robusta. Supuesto: las promociones del día a predecir se conocen de antemano (son planificadas), igual que `onpromotion`.
+
+**Temporada escolar:** días relativos al inicio de clases según el régimen escolar de la tienda (Costa o Sierra), de 28 días antes a 7 días después, y nulo fuera de esa ventana (`int_temporada_escolar`, con los seeds `regimen_escolar` e `inicio_clases`). Solo 2 de los 10 cortes tienen días de validación dentro de una ventana (2016-04-21 y 2016-09-02), así que el WMAPE total casi no puede detectarla. Se hizo un diagnóstico sobre esas filas (16.158), con la regla fijada antes de ver el resultado: aceptar si el WMAPE mejora al menos 1 punto sin empeorar el total más de 0,1. Resultado: el WMAPE pasa de 14,40% a 14,18% (−0,22), así que queda descartada.
+
+**Hallazgo pendiente para el hito 8:** en esas mismas filas, el bias pasa de −7,81% a −1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
