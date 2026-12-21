@@ -23,7 +23,8 @@ SELECT
     stores.cluster,
     dt.day_type,
     pr.promo_intensity,
-    pr.store_promotions
+    pr.store_promotions,
+    te.dias_inicio_clases
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
@@ -50,3 +51,6 @@ SELECT
         ON panel."date" = pr."date"
         AND panel.store_number = pr.store_number
         AND panel.family = pr.family
+    LEFT JOIN {{ref('int_temporada_escolar')}} AS te
+        ON panel."date" = te."date"
+        AND panel.store_number = te.store_number
