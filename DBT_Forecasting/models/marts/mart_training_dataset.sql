@@ -21,7 +21,9 @@ SELECT
     oil.oil_price_filled,
     stores."type" AS store_type,
     stores.cluster,
-    dt.day_type
+    dt.day_type,
+    pr.promo_intensity,
+    pr.store_promotions
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
@@ -44,3 +46,7 @@ SELECT
     LEFT JOIN {{ref('int_day_type')}} AS dt
         ON panel."date" = dt."date"
         AND panel.store_number = dt.store_number
+    LEFT JOIN {{ref('int_promos')}} AS pr
+        ON panel."date" = pr."date"
+        AND panel.store_number = pr.store_number
+        AND panel.family = pr.family

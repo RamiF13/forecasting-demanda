@@ -139,3 +139,24 @@ models:
           - accepted_values:
               arguments:
                 values: ['Holiday', 'Bridge', 'Additional', 'Event', 'Work Day', 'Normal']
+
+  - name: int_promos
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - date
+              - store_number
+              - family
+    columns:
+      - name: promo_intensity
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: store_promotions
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
