@@ -508,12 +508,20 @@ El join con int_lags no se puede verificar así, porque sus columnas tienen nulo
 
 ## Pruebas de features
 
-Cada feature se prueba por separado contra la vara (LightGBM con 1.716 series, 17,03% de WMAPE con `regression`), con los dos objetivos. Notebook: `notebooks/04_features.ipynb`.
-
+Cada feature se prueba por separado contra la base vigente, con los dos objetivos: la base arranca en la vara (LightGBM con 1.716 series, 17,03% de WMAPE con `regression`) y suma las features aceptadas en cada ronda. Notebook: `notebooks/04_features.ipynb`.
 **Criterio de aceptación:** mejorar el WMAPE de `regression` en al menos 0,1 puntos sin empeorar el bias en más de 0,5 puntos. Diferencias menores pueden ser ruido de la semilla.
 
-| Feature | WMAPE regression | WMAPE tweedie | Bias regression | Decisión |
-|---|---|---|---|---|
-| Tipo y cluster de tienda | 16,95% (−0,09) | 16,29% (−0,01) | −0,20% (antes +0,08%) | Descartada |
+| Ronda | Base | Feature | WMAPE regression | WMAPE tweedie | Bias regression | Decisión |
+|---|---|---|---|---|---|---|
+| 1 | original (17,03%) | Tipo y cluster de tienda | 16,95% (−0,09) | 16,29% (−0,01) | −0,20% | Descartada |
+| 1 | original (17,03%) | Lag 60 | 17,23% (+0,20) | 16,07% (−0,22) | +0,35% | Descartada |
+| 1 | original (17,03%) | **Lag 364** | **16,47% (−0,56)** | **15,77% (−0,52)** | −0,48% | **Aceptada** |
+| 2 | con lag 364 (16,47%) | Tipo de día | 16,46% (−0,01) | 15,65% (−0,12) | −0,33% | Descartada |
 
 **Tipo y cluster de tienda:** la motivación fue ayudar a tiendas nuevas como la 52. En el último corte, su WMAPE empeoró de 8,75% a 9,26%. El modelo base ya la predice bien (llevaba 38 días abierta, con lags propios). El efecto esperado estaría en los primeros días tras una apertura, que ningún corte cubre.
+
+**Lag 364:** la venta de 52 semanas atrás, que cae el mismo día de la semana. Mejora más de medio punto con los dos objetivos. Se esperaba que ayudara en el corte 2017-01-14, al darle al modelo la referencia de la misma época del año anterior en lugar de solo las semanas de fiestas (no se verificó corte por corte). Desde esta prueba, la base incluye `lag_364`.
+
+**Lag 60:** con `regression` empeora y con `tweedie` mejora. Que el resultado vaya para lados opuestos según el objetivo sugiere ruido más que información.
+
+**Tipo de día:** distingue feriado, puente, día adicional, evento y día normal (`int_day_type`), excluyendo los días del terremoto, que no se conocían de antemano. No mejora con `regression`. Limitación: los días donde más debería aportar (los "Additional" previos a Navidad) no caen en ninguna ventana de validación ni en el test, así que su efecto no se puede medir con el esquema actual.
