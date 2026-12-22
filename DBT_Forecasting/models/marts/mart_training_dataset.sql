@@ -24,7 +24,8 @@ SELECT
     dt.day_type,
     pr.promo_intensity,
     pr.store_promotions,
-    te.dias_inicio_clases
+    te.dias_inicio_clases,
+    calendar.dias_desde_cobro
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
