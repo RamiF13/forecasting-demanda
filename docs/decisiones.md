@@ -529,6 +529,8 @@ El join con int_lags no se puede verificar así, porque sus columnas tienen nulo
 
 ## Pruebas de features
 
+> **Sección histórica.** Estas rondas se hicieron con datos que todavía tenían ventas residuales y con un criterio más fino que el ruido de la medición. Las decisiones vigentes están en "Cierre de la etapa de features". El notebook se reejecutó después, así que sus primeras tablas no coinciden con los números de esta sección.
+
 Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM con 1.716 series) y suma las features aceptadas en cada ronda. Notebook: `notebooks/04_features.ipynb`.
 
 **Criterio de aceptación:** mejorar el WMAPE de `tweedie` 1,3 en al menos 0,1 puntos, sin que el bias se aleje de cero más de 0,5 puntos respecto de la base. Diferencias menores pueden ser ruido de la semilla. El criterio era inicialmente sobre `regression`; con el cambio de objetivo (ver "Revisión: cambio a tweedie con variance power 1,3"), todas las rondas se volvieron a evaluar con `tweedie` 1,3. `regression` se muestra como referencia.
@@ -562,3 +564,84 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 **Temporada escolar:** días relativos al inicio de clases según el régimen escolar de la tienda (Costa o Sierra), de 28 días antes a 7 días después, y nulo fuera de esa ventana (`int_temporada_escolar`, con los seeds `regimen_escolar` e `inicio_clases`). Solo 2 de los 10 cortes tienen días de validación dentro de una ventana (2016-04-21 y 2016-09-02), así que el WMAPE total casi no puede detectarla. Se hizo un diagnóstico sobre esas filas (16.158), con la regla fijada antes de ver el resultado: aceptar si el WMAPE mejora al menos 1 punto sin empeorar el total más de 0,1. Resultado: el WMAPE pasa de 14,40% a 14,18% (−0,22), así que queda descartada.
 
 **Hallazgo pendiente para el hito 8:** en esas mismas filas, el bias pasa de −7,81% a −1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
+
+## Cierre de la etapa de features
+
+**Modelo elegido:** LightGBM con target relativo, parámetros estables y lags sin diciembre, sin features extra (`lightgbm_relativo` en `src/modelo.py`).
+
+| Evaluación | WMAPE por día |
+|---|---|
+| Naive estacional, 10 cortes | 20,7% |
+| Modelo elegido, 10 cortes | 14,8% |
+| Modelo elegido, 19 cortes | 15,2% |
+| Modelo elegido, cortes desde octubre de 2015 | 14,3% |
+
+El último es el más representativo del uso real: `PRODUCE` dejó de apagarse en junio de 2015 y hay más historia para entrenar. Incluye el terremoto y las fiestas.
+
+### Ventas residuales: int_residual_sales
+
+**Cómo se detectó:** en el corte 2015-07-28, agregar o sacar una columna movía el WMAPE entre 12,2% y 16,3%. Casi todo el salto venía de `PRODUCE`, que se apaga en todo el país durante meses enteros: 3.216.023 unidades en julio de 2014 y 8.265 en agosto. Unas 28 tiendas registran cero, que ya se marcaba como cero falso, pero otras 23 registran unas pocas unidades por día, y el modelo las tomaba como demanda real.
+
+**Regla:** una serie está apagada si su promedio de 5 días es menor al 1% del promedio de 28 días más alto que tuvo hasta esa fecha, siempre que ese nivel sea de 50 unidades o más. También se marcan los 4 días anteriores a la confirmación si vendieron menos del 1%, porque la regla tarda 5 días en detectar el apagón. Con un umbral del 5% ya se marcaban bajas reales de otras familias.
+
+**Por qué un modelo aparte:** `false_zero` marca ventas en cero, y esto son casi siempre ventas mayores a cero. Tampoco se usó una regla general de ventas "fuera de lo usual", porque los picos son demanda real y no hay que excluirlos.
+
+**Alcance:** 30.614 filas marcadas, de las cuales unas 21.600 ya eran cero falso. Se excluyen de los lags, del entrenamiento y de la validación.
+
+**Resultado:** el corte 2015-07-28 pasó a dar entre 12,2% y 12,4% con cualquier combinación de features. El modelo sin features extra pasó de 16,30% a 15,29% (parte de la baja se debe a que la validación ya no incluye esas filas).
+
+**Limitaciones:**
+
+- Para los primeros 4 días de cada apagón, la regla mira hasta 4 días hacia adelante. Afecta a 200 filas como máximo en el corte 2014-02-07 y a 5 o menos en los demás.
+- No detecta las ventas residuales de `PRODUCE` de 2013, porque la serie todavía no tenía un nivel normal contra el cual compararse.
+
+### Lags sin diciembre
+
+**Problema:** al predecir enero, los lags y las medias móviles miraban las fiestas (ver "Análisis de errores: corte 2017-01-14").
+
+**Solución:** los lags de 14, 21 y 28 días y las medias de 7 y 28 días saltean diciembre y usan el mismo día de la semana de las últimas semanas normales. Si el día a predecir es de diciembre, se mantienen los lags originales, para no quedarse corto en el mes de más venta. Se eligió el mes completo por criterio de calendario, sin mirar los picos.
+
+**Resultado:** en 2017-01-14 el WMAPE baja 3,3 puntos con y sin las features extra, y el promedio de los otros nueve cortes no cambia (−0,04 y −0,10). En los 10 cortes pasa de 15,29% a 14,92%.
+
+**Limitaciones:** la evidencia sale de un solo enero, y ese corte tiene una variación por azar de tamaño parecido a la mejora. Se mantiene porque ataca una causa conocida. Ningún corte cubre del 20 al 31 de diciembre. En 2017-01-14 el modelo sigue perdiendo contra el naive estacional (16,5% contra 12,0%).
+
+### Ruido de la medición y parámetros estables
+
+Se entrenaron 5 modelos iguales, cambiando solo la semilla que elige al azar el 80% de las filas y columnas de cada árbol. En tres cortes (2014-02-07, 2014-06-21 y 2017-01-14) la diferencia entre el mejor y el peor fue de unos 3 puntos. Se estima que, al comparar dos modelos sueltos sobre los 10 cortes, una diferencia menor a 0,5 o 0,7 puntos puede ser azar. El criterio de 0,1 usado hasta ese momento era demasiado fino.
+
+**Decisión:** parámetros más conservadores (`PARAMS_ESTABLE`): hojas de 500 filas como mínimo, `learning_rate` 0,05 y 200 árboles. En esos tres cortes la variación por azar bajó de 3,0 a 1,2 puntos en promedio, y en los otros siete el WMAPE pasó de 14,58% a 14,39%.
+
+Desde ahí, cada medición promedia 3 semillas y se agregaron 9 cortes nuevos, en el punto medio entre los originales. Sirven como control, porque no se habían usado para ninguna decisión.
+
+**Descartado:** promediar 5 modelos. Con los parámetros anteriores bajaba el WMAPE 0,06 puntos y empeoraba el bias de −1,10% a −1,82%.
+
+### Target relativo
+
+El modelo predice la venta dividida por el nivel de la serie (`avg_28_normal`), con los lags divididos por ese mismo nivel, y después se vuelve a unidades. Cada fila pesa según su nivel elevado a 0,7 (2 menos el variance power), para que el error cuente igual que al predecir en unidades. Dividir solo el target, sin los lags, empeoraba el WMAPE (15,04% contra 14,59%).
+
+Comparación final, sin features extra:
+
+| Cortes | WMAPE unidades | WMAPE relativo | Bias absoluto unidades | Bias absoluto relativo |
+|---|---|---|---|---|
+| Los 9 nuevos | 15,87% | **15,53%** | 5,93% | **5,72%** |
+| Los 19 | 15,36% | **15,16%** | 4,40% | 4,47% |
+
+**Decisión tomada como excepción a la regla.** La regla fijada de antemano pedía bajar el WMAPE 0,2 puntos sin empeorar el bias absoluto en los 19 cortes. El WMAPE cumple justo, pero el bias empeora 0,07. Se adoptó igual porque esa diferencia está dentro del ruido y porque en los 9 cortes nuevos mejoran las dos medidas y gana en 8.
+
+### Features descartadas
+
+`lag_364`, `day_type`, `lag_60` y `transactions_avg_7` juntas bajan el WMAPE 0,25 puntos en los 19 cortes, y la regla pedía 0,3. La razón de fondo es dónde aparece la mejora:
+
+| Cortes | Efecto en WMAPE |
+|---|---|
+| Los 10 originales, donde se eligieron | −0,48 |
+| Los 9 nuevos | 0,00 |
+
+Es sobreajuste a los cortes de validación: después de muchas pruebas sobre las mismas fechas, se eligieron features que servían para esas fechas y no en general.
+
+También se descartaron, en rondas anteriores al modelo estable, los días desde el cobro (`dias_desde_cobro`) y la media de 28 días del tráfico (`transactions_avg_28`). Todas las columnas quedan en el mart, pero el modelo no las usa.
+
+### Pendientes
+
+- **Bias negativo en los cortes recientes.** Desde 2016 el modelo se queda corto en todos los cortes, entre 0,8% y 9,2%. Se atribuía a la tendencia, pero el target relativo no lo corrigió, así que la causa no está confirmada. Hay que corregirlo antes de calcular la cantidad a pedir.
+- **Error sobre el total de 10 días.** Es la medida que más se parece al pedido real. Con una versión anterior del modelo daba 8,3%, contra 11,5% del naive estacional. Falta medirlo con el modelo elegido.
