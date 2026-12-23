@@ -7,6 +7,7 @@ SELECT
     panel.onpromotion,
     wd.work_day,
     fz.false_zero,
+    rs.residual_sale,
     lags.lag_7,
     lags.lag_14,
     lags.lag_21,
@@ -60,3 +61,7 @@ SELECT
     LEFT JOIN {{ref('int_transactions')}} AS tr
         ON panel."date" = tr."date"
         AND panel.store_number = tr.store_number
+    LEFT JOIN {{ref('int_residual_sales')}} AS rs
+        ON panel."date" = rs."date"
+        AND panel.store_number = rs.store_number
+        AND panel.family = rs.family

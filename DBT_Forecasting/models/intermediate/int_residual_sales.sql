@@ -5,6 +5,7 @@ WITH promedios AS (
         store_number,
         family,
         sales,
+        SUM(sales) OVER (PARTITION BY store_number, "date") AS venta_tienda_dia,
         AVG(sales) OVER (
             PARTITION BY store_number, family
             ORDER BY "date"
@@ -26,14 +27,28 @@ niveles AS (
             ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
         ) AS nivel_maximo
     FROM promedios
+),
+estados AS (
+    SELECT
+        *,
+        nivel_maximo >= 50 AND promedio_5 < 0.01 * nivel_maximo AS apagada
+    FROM niveles
 )
 SELECT
     "date",
     store_number,
     family,
-    (
-        sales > 0
-        AND nivel_maximo >= 50
-        AND promedio_5 < 0.01 * nivel_maximo
+    venta_tienda_dia > 0
+    AND (
+        apagada
+        OR (
+            nivel_maximo >= 50
+            AND sales < 0.01 * nivel_maximo
+            AND BOOL_OR(apagada) OVER (
+                PARTITION BY store_number, family
+                ORDER BY "date"
+                ROWS BETWEEN CURRENT ROW AND 4 FOLLOWING
+            )
+        )
     ) AS residual_sale
-FROM niveles
+FROM estados
