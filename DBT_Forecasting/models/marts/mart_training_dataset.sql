@@ -25,7 +25,9 @@ SELECT
     pr.promo_intensity,
     pr.store_promotions,
     te.dias_inicio_clases,
-    calendar.dias_desde_cobro
+    calendar.dias_desde_cobro,
+    tr.transactions_avg_7,
+    tr.transactions_avg_28
         FROM {{ref('int_train_full')}} AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
@@ -55,3 +57,6 @@ SELECT
     LEFT JOIN {{ref('int_temporada_escolar')}} AS te
         ON panel."date" = te."date"
         AND panel.store_number = te.store_number
+    LEFT JOIN {{ref('int_transactions')}} AS tr
+        ON panel."date" = tr."date"
+        AND panel.store_number = tr.store_number
