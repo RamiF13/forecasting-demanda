@@ -1,8 +1,8 @@
 
 COLUMNAS_CATEGORICAS = ['store_number', 'family', 'week_day']
 COLUMNAS_NUMERICAS = [
-    'onpromotion', 'work_day', 'lag_14', 'lag_21', 'lag_28',
-    'avg_7', 'avg_28', 'month_number', 'day_of_month', 'oil_price_filled',
+    'onpromotion', 'work_day', 'lag_14_normal', 'lag_21_normal', 'lag_28_normal',
+    'avg_7_normal', 'avg_28_normal', 'month_number', 'day_of_month', 'oil_price_filled',
 ]
 CATEGORICAS_CANDIDATAS = ['store_type', 'cluster', 'day_type']
 
