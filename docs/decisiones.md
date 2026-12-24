@@ -385,6 +385,8 @@ Originalmente se mantuvo en staging como parte de la limpieza estructural sin cu
 
 ## Feature "work_day", día laborable por tienda
 
+> **Sección histórica.** Esta definición tenía un error: tomaba los feriados como días cerrados, y las tiendas abren en casi todos. La definición vigente está en "Corrección de los días cerrados".
+
 Se construyó la feature work_day (booleana) en el modelo int_work_day, que indica si una tienda operó comercialmente en una fecha dada. Responde únicamente la pregunta "¿abrieron las tiendas?".
 
 Fuente y cruce. La feature surge de cruzar el panel (int_train_full) con stg_holidays_events, usando stg_stores como puente para resolver la geografía. El match con un feriado depende de su locale: los National aplican a todas las tiendas, los Regional solo a las tiendas cuyo state coincide con el locale_name, los Local solo a las tiendas cuya city coincide. Se verificó que todos los locale_name de feriados Local y Regional matchean contra city y state de stores respectivamente (ningún feriado queda huérfano).
@@ -567,16 +569,18 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 
 ## Cierre de la etapa de features
 
-**Modelo elegido:** LightGBM con target relativo, parámetros estables y lags sin diciembre, sin features extra (`lightgbm_relativo` en `src/modelo.py`).
+**Modelo elegido:** LightGBM con target relativo al nivel del mismo día de la semana, parámetros estables y lags sin diciembre, sin features extra (`lightgbm_relativo` en `src/modelo.py`).
 
-| Evaluación | WMAPE por día |
-|---|---|
-| Naive estacional, 10 cortes | 20,7% |
-| Modelo elegido, 10 cortes | 14,8% |
-| Modelo elegido, 19 cortes | 15,2% |
-| Modelo elegido, cortes desde octubre de 2015 | 14,3% |
+| Cortes | Error | Naive estacional | Modelo elegido |
+|---|---|---|---|
+| Los 19 | WMAPE por día | 22,2% | **14,6%** |
+| Los 19 | WMAPE del total de 10 días | 12,5% | **9,1%** |
+| Los 10 desde octubre de 2015 | WMAPE por día | 21,6% | **13,6%** |
+| Los 10 desde octubre de 2015 | WMAPE del total de 10 días | 11,9% | **8,1%** |
 
-El último es el más representativo del uso real: `PRODUCE` dejó de apagarse en junio de 2015 y hay más historia para entrenar. Incluye el terremoto y las fiestas.
+Los 10 cortes desde octubre de 2015 son los más representativos del uso real: `PRODUCE` dejó de apagarse en junio de 2015 y hay más historia para entrenar. Incluyen el terremoto y las fiestas. El total de 10 días es la medida más parecida al pedido real, y ahí el modelo gana en los 10.
+
+Las secciones que siguen están en el orden en que se tomaron las decisiones, así que sus números corresponden al modelo de cada momento.
 
 ### Ventas residuales: int_residual_sales
 
@@ -641,7 +645,48 @@ Es sobreajuste a los cortes de validación: después de muchas pruebas sobre las
 
 También se descartaron, en rondas anteriores al modelo estable, los días desde el cobro (`dias_desde_cobro`) y la media de 28 días del tráfico (`transactions_avg_28`). Todas las columnas quedan en el mart, pero el modelo no las usa.
 
+### Corrección de los días cerrados
+
+**Cómo se detectó:** al buscar de dónde salía el bias negativo desde 2016, ninguna familia ni tienda lo explicaba, pero los domingos sí: con el 20% de la venta, aportaban la mitad del faltante. El peor era el 15 de enero de 2017 (−36%), cuyo `lag_14` caía en el 1 de enero, con las tiendas cerradas, y se tomaba como una venta normal.
+
+**Causa:** `work_day` salía de la tabla de feriados y no coincidía con la realidad.
+
+- De 2.716 días de tienda marcados como cerrados, 2.557 tuvieron ventas. Sus lags se anulaban sin motivo, y suelen ser días de venta alta.
+- El 1 de enero de 2017 figura como feriado trasladado, así que contaba como abierto, y 52 tiendas no vendieron nada.
+
+**Definición vigente:** las tiendas cierran solo el 1 de enero y el 25 de diciembre. `work_day` usa únicamente el calendario, porque también es una feature del día a predecir y calcularla con ventas sería fuga. En los lags, que miran días ya pasados, se anula además cualquier día en que la tienda no vendió nada.
+
+**Resultado en los 19 cortes:** el bias absoluto baja de 4,5% a 3,7% y el WMAPE no cambia de forma relevante (15,16% a 15,25%). Desde 2016, el bias pasa de −5,0% a −3,7%. Se mantiene porque corrige un dato equivocado.
+
+### Nivel del mismo día de la semana
+
+**Problema:** el target relativo dividía por un promedio de 28 días que mezcla todos los días de la semana. El modelo tenía que aprender solo cuánto más alto es un domingo, y se quedaba corto en los picos (−10,8% los domingos).
+
+**Solución:** el nivel es el promedio de los últimos 10 días válidos del mismo día de la semana (`nivel_mismo_dia` en `int_lags`), terminando 14 días antes del día a predecir. Saltea diciembre, los cierres y los apagones, y busca más atrás hasta juntar 10.
+
+**Por qué 10 y no toda la historia:** el nivel tiene que decir cuánto vende la serie hoy, y las ventas crecieron mucho desde 2013. Se probó un solo valor, para no elegir entre varios por azar.
+
+| Cortes | WMAPE antes | WMAPE después | Bias absoluto antes | Bias absoluto después |
+|---|---|---|---|---|
+| Los 19 | 15,25% | **14,59%** | **3,7%** | 4,1% |
+| Los 10 desde octubre de 2015 | 14,5% | **13,6%** | 3,3% | **3,1%** |
+
+El WMAPE baja en 16 de los 19 cortes, y en los 8 desde 2016 sin excepción.
+
+**Segunda excepción a la regla.** La regla pedía que el bias absoluto no empeorara más de 0,1 en los 19 cortes, y empeora 0,44. Se adoptó porque en el período representativo, definido antes de esta prueba, mejoran las dos medidas. El costo está en los cortes viejos: un promedio de 10 semanas tarda más en reaccionar cuando una familia cambia de nivel de golpe.
+
+### Descartado: lags sin feriados
+
+Se probó saltear los feriados en los lags, igual que diciembre. En los 10 cortes representativos el WMAPE baja 0,07 (se pedía 0,2), y en los 19 mejora en 10 y empeora en 9.
+
+### Mejora futura: predecir los feriados
+
+El modelo no sabe que un día es feriado, y ahí erra el doble: 28,7% de WMAPE contra 13,8% en los días normales. No se incluyó porque son el 3% de la venta validada (el WMAPE total bajaría 0,4 puntos como máximo) y porque solo cinco feriados nacionales caen en los cortes, muy pocos para medir una mejora.
+
+**Diseño propuesto:** para cada feriado, el promedio de las últimas tres veces que ocurrió ese mismo feriado (Viernes Santo con Viernes Santo), expresado como proporción del nivel del mismo día de la semana y calculado por familia, juntando todas las tiendas. Haría falta validarlo con cortes ubicados justo antes de cada feriado.
+
 ### Pendientes
 
-- **Bias negativo en los cortes recientes.** Desde 2016 el modelo se queda corto en todos los cortes, entre 0,8% y 9,2%. Se atribuía a la tendencia, pero el target relativo no lo corrigió, así que la causa no está confirmada. Hay que corregirlo antes de calcular la cantidad a pedir.
-- **Error sobre el total de 10 días.** Es la medida que más se parece al pedido real. Con una versión anterior del modelo daba 8,3%, contra 11,5% del naive estacional. Falta medirlo con el modelo elegido.
+- **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
+- **Comparación con una regresión lineal.** Falta medir una alternativa más simple que LightGBM.
+- **Evaluación en el período de test reservado.** Se usa una sola vez, con el modelo cerrado.
