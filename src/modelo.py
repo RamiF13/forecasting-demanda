@@ -24,21 +24,22 @@ def lightgbm_default(df_entr, df_val, con_lag7=False, objetivo='regression', ext
     modelo.fit(X_entr, y_entr)
     return pd.Series(modelo.predict(X_val), index=X_val.index).clip(lower=0)
 
-def calcular_nivel(df, promedio_familia):
-    """Devuelve el nivel de cada fila: su promedio de 28 días, o el promedio de la familia si no tiene, con un mínimo de 1."""
+def calcular_nivel(df, promedio_familia, columna='avg_28_normal'):
+    """Devuelve el nivel de cada fila: el valor de columna o, si no tiene, su promedio de 28 días o el promedio de la familia, con un mínimo de 1."""
     de_familia = df['family'].astype(str).map(promedio_familia)
-    return df['avg_28_normal'].astype(float).fillna(de_familia).clip(lower=1)
+    nivel = df[columna].astype(float).fillna(df['avg_28_normal'].astype(float))
+    return nivel.fillna(de_familia).clip(lower=1)
 
 
-def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13):
-    """Recibe el entrenamiento y la validación de un corte preparados y devuelve la predicción en unidades. Entrena LightGBM (tweedie) sobre la venta dividida por el nivel de la serie, con los lags divididos por ese mismo nivel y sin las filas marcadas como cero falso o venta residual. Cada fila pesa según su nivel, para que el error cuente igual que en unidades. extra es una lista de columnas adicionales. params reemplaza valores de PARAMS_ESTABLE. semilla controla el muestreo de filas y columnas."""
+def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13, nivel='avg_28_normal'):
+    """Recibe el entrenamiento y la validación de un corte preparados y devuelve la predicción en unidades. Entrena LightGBM (tweedie) sobre la venta dividida por el nivel de la serie, con los lags divididos por ese mismo nivel y sin las filas marcadas como cero falso o venta residual. Cada fila pesa según su nivel, para que el error cuente igual que en unidades. extra es una lista de columnas adicionales. params reemplaza valores de PARAMS_ESTABLE. semilla controla el muestreo de filas y columnas. nivel es la columna que se usa como nivel de la serie."""
     params = {**PARAMS_ESTABLE, **(params or {})}
     semillas = {'bagging_seed': semilla, 'feature_fraction_seed': semilla, 'data_random_seed': semilla}
 
     limpio = df_entr[~df_entr['false_zero'] & ~df_entr['residual_sale']]
     promedio_familia = limpio.groupby(limpio['family'].astype(str))['sales'].mean()
-    nivel_entr = calcular_nivel(limpio, promedio_familia)
-    nivel_val = calcular_nivel(df_val, promedio_familia)
+    nivel_entr = calcular_nivel(limpio, promedio_familia, nivel)
+    nivel_val = calcular_nivel(df_val, promedio_familia, nivel)
 
     X_entr, y_entr = separar_X_y(limpio, extra=extra)
     X_val, _ = separar_X_y(df_val, extra=extra)

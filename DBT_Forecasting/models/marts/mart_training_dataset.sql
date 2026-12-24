@@ -29,6 +29,7 @@ SELECT
     calendar.dias_desde_cobro,
     tr.transactions_avg_7,
     tr.transactions_avg_28,
+    lags.nivel_mismo_dia,
     CASE WHEN calendar.month_number = 12 THEN lags.lag_14 ELSE lags.lag_14_normal END AS lag_14_normal,
     CASE WHEN calendar.month_number = 12 THEN lags.lag_21 ELSE lags.lag_21_normal END AS lag_21_normal,
     CASE WHEN calendar.month_number = 12 THEN lags.lag_28 ELSE lags.lag_28_normal END AS lag_28_normal,

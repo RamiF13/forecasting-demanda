@@ -46,12 +46,32 @@ sin_diciembre AS (
 referencias AS (
     SELECT
         *,
+        EXTRACT(ISODOW FROM "date") AS dia_semana,
         CASE
             WHEN EXTRACT(MONTH FROM "date") = 12
                 THEN "date" - 7 * CEIL(EXTRACT(DAY FROM "date") / 7.0)::int
             ELSE "date"
-        END AS fecha_referencia
+        END AS fecha_referencia,
+        COUNT(CASE WHEN EXTRACT(MONTH FROM "date") <> 12 THEN sales_lag END) OVER (
+            PARTITION BY store_number, family, EXTRACT(ISODOW FROM "date")
+            ORDER BY "date"
+        ) AS dias_validos
     FROM base
+),
+ultimos_10 AS (
+    SELECT
+        store_number,
+        family,
+        dia_semana,
+        dias_validos,
+        AVG(sales_lag) OVER (
+            PARTITION BY store_number, family, dia_semana
+            ORDER BY "date"
+            ROWS BETWEEN 9 PRECEDING AND CURRENT ROW
+        ) AS promedio_10
+    FROM referencias
+    WHERE sales_lag IS NOT NULL
+        AND EXTRACT(MONTH FROM "date") <> 12
 ),
 completa AS (
     SELECT
@@ -62,12 +82,18 @@ completa AS (
         s.semana_1,
         s.semana_2,
         s.semana_3,
-        s.promedio_4
+        s.promedio_4,
+        u.promedio_10
     FROM referencias AS r
     LEFT JOIN sin_diciembre AS s
         ON r.fecha_referencia = s."date"
         AND r.store_number = s.store_number
         AND r.family = s.family
+    LEFT JOIN ultimos_10 AS u
+        ON r.dias_validos = u.dias_validos
+        AND r.dia_semana = u.dia_semana
+        AND r.store_number = u.store_number
+        AND r.family = u.family
 )
 SELECT
     "date",
@@ -85,7 +111,8 @@ SELECT
     LAG(semana_2, 14) OVER serie AS lag_21_normal,
     LAG(semana_3, 14) OVER serie AS lag_28_normal,
     AVG(semana_1) OVER (serie ROWS BETWEEN 16 PRECEDING AND 10 PRECEDING) AS avg_7_normal,
-    AVG(promedio_4) OVER (serie ROWS BETWEEN 16 PRECEDING AND 10 PRECEDING) AS avg_28_normal
+    AVG(promedio_4) OVER (serie ROWS BETWEEN 16 PRECEDING AND 10 PRECEDING) AS avg_28_normal,
+    LAG(promedio_10, 14) OVER serie AS nivel_mismo_dia
 FROM completa
 WINDOW serie AS (
     PARTITION BY store_number, family
