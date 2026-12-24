@@ -4,7 +4,11 @@ WITH base AS (
         panel.store_number,
         panel.family,
         CASE
-            WHEN wd.work_day AND NOT fz.false_zero AND NOT rs.residual_sale THEN panel.sales
+            WHEN wd.work_day
+                AND SUM(panel.sales) OVER (PARTITION BY panel.store_number, panel."date") > 0
+                AND NOT fz.false_zero
+                AND NOT rs.residual_sale
+            THEN panel.sales
             ELSE NULL
         END AS sales_lag
     FROM {{ref('int_train_full')}} AS panel
