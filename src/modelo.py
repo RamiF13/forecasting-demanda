@@ -31,7 +31,7 @@ def calcular_nivel(df, promedio_familia, columna='avg_28_normal'):
     return nivel.fillna(de_familia).clip(lower=1)
 
 
-def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13, nivel='avg_28_normal'):
+def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13, nivel='nivel_mismo_dia'):
     """Recibe el entrenamiento y la validación de un corte preparados y devuelve la predicción en unidades. Entrena LightGBM (tweedie) sobre la venta dividida por el nivel de la serie, con los lags divididos por ese mismo nivel y sin las filas marcadas como cero falso o venta residual. Cada fila pesa según su nivel, para que el error cuente igual que en unidades. extra es una lista de columnas adicionales. params reemplaza valores de PARAMS_ESTABLE. semilla controla el muestreo de filas y columnas. nivel es la columna que se usa como nivel de la serie."""
     params = {**PARAMS_ESTABLE, **(params or {})}
     semillas = {'bagging_seed': semilla, 'feature_fraction_seed': semilla, 'data_random_seed': semilla}
