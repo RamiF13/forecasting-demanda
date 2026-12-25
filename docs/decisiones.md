@@ -573,10 +573,10 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 
 | Cortes | Error | Naive estacional | Modelo elegido |
 |---|---|---|---|
-| Los 19 | WMAPE por día | 22,2% | **14,6%** |
-| Los 19 | WMAPE del total de 10 días | 12,5% | **9,1%** |
-| Los 10 desde octubre de 2015 | WMAPE por día | 21,6% | **13,6%** |
-| Los 10 desde octubre de 2015 | WMAPE del total de 10 días | 11,9% | **8,1%** |
+| Los 19 | WMAPE por día | 22,2% | **14,2%** |
+| Los 19 | WMAPE del total de 10 días | 12,5% | **8,7%** |
+| Los 10 desde octubre de 2015 | WMAPE por día | 21,6% | **13,1%** |
+| Los 10 desde octubre de 2015 | WMAPE del total de 10 días | 11,9% | **7,6%** |
 
 Los 10 cortes desde octubre de 2015 son los más representativos del uso real: `PRODUCE` dejó de apagarse en junio de 2015 y hay más historia para entrenar. Incluyen el terremoto y las fiestas. El total de 10 días es la medida más parecida al pedido real, y ahí el modelo gana en los 10.
 
@@ -685,8 +685,36 @@ El modelo no sabe que un día es feriado, y ahí erra el doble: 28,7% de WMAPE c
 
 **Diseño propuesto:** para cada feriado, el promedio de las últimas tres veces que ocurrió ese mismo feriado (Viernes Santo con Viernes Santo), expresado como proporción del nivel del mismo día de la semana y calculado por familia, juntando todas las tiendas. Haría falta validarlo con cortes ubicados justo antes de cada feriado.
 
+### Búsqueda de parámetros
+
+Se probaron 60 combinaciones al azar en los 10 cortes originales, con una semilla. Solo la mejor pasó a una confirmación con 3 semillas en los 19 cortes. La regla se fijó antes de ver los resultados: bajar el WMAPE 0,2 puntos o más en los 19, bajarlo también en los 9 intermedios (que no participaron de la búsqueda) y no empeorar el tamaño medio del bias más de 0,3 puntos.
+
+| Cortes | WMAPE anterior | WMAPE nuevo | Tamaño medio del bias anterior | Tamaño medio del bias nuevo |
+|---|---|---|---|---|
+| Los 19 | 14,59% | **14,22%** | 4,10% | 4,06% |
+| Los 9 intermedios | 15,31% | **15,00%** | 6,58% | 6,57% |
+| Los 10 desde octubre de 2015 | 13,57% | **13,09%** | 3,10% | 3,20% |
+
+**Decisión:** cumple las tres condiciones y se adopta. `PARAMS_ESTABLE` pasa a 600 árboles con `learning_rate` 0,03, 63 hojas, todas las filas, 60% de las columnas, `reg_lambda` 1 y variance power 1,1.
+
+**Lo que no resuelve:** el bias desde octubre de 2015 pasa de −2,38% a −2,82%.
+
+### Comparación con una regresión lineal
+
+Se comparó el modelo con dos alternativas más simples en los mismos cortes: usar solo el nivel del mismo día de la semana, y una regresión lineal por familia con el mismo target relativo. Resultados desde octubre de 2015:
+
+| | WMAPE por día | WMAPE del total de 10 días | Tamaño medio del bias |
+|---|---|---|---|
+| Solo el nivel | 15,60% | 10,48% | 5,87% |
+| Regresión lineal con mes | 15,58% | 10,05% | 4,27% |
+| Regresión lineal sin mes | 15,55% | 9,93% | 4,65% |
+| LightGBM | **13,09%** | **7,63%** | **3,20%** |
+
+**Decisión:** se mantiene LightGBM. En el total de 10 días, que es lo que define el pedido, se equivoca un 23% menos que la mejor regresión, y le gana por día en los 10 cortes.
+
+**Limitación:** los parámetros y features de LightGBM se eligieron con estos mismos cortes y los de la regresión no se ajustaron, así que parte de la ventaja puede venir de ahí.
+
 ### Pendientes
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
-- **Comparación con una regresión lineal.** Falta medir una alternativa más simple que LightGBM.
 - **Evaluación en el período de test reservado.** Se usa una sola vez, con el modelo cerrado.
