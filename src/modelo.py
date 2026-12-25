@@ -5,13 +5,15 @@ import pandas as pd
 from features import separar_X_y
 
 PARAMS_ESTABLE = {
-    'tweedie_variance_power': 1.3,
-    'learning_rate': 0.05,
-    'n_estimators': 200,
+    'tweedie_variance_power': 1.1,
+    'learning_rate': 0.03,
+    'n_estimators': 600,
+    'num_leaves': 63,
     'min_child_samples': 500,
-    'subsample': 0.8,
+    'subsample': 1.0,
     'subsample_freq': 1,
-    'colsample_bytree': 0.8,
+    'colsample_bytree': 0.6,
+    'reg_lambda': 1,
 }
 LAGS_RELATIVOS = ['lag_14_normal', 'lag_21_normal', 'lag_28_normal', 'avg_7_normal', 'lag_60', 'lag_364']
 
