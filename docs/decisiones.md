@@ -714,6 +714,21 @@ Se comparó el modelo con dos alternativas más simples en los mismos cortes: us
 
 **Limitación:** los parámetros y features de LightGBM se eligieron con estos mismos cortes y los de la regresión no se ajustaron, así que parte de la ventaja puede venir de ahí.
 
+### Descartado: datos más recientes para los días 1 a 7
+
+Se volvió a evaluar la opción de dos modelos con el modelo final: uno para los días 1 a 7, con el nivel y los lags una semana más recientes, y el actual para los días 8 a 10.
+
+| Cortes | Opción | WMAPE por día | WMAPE del total de 10 días | Tamaño medio del bias |
+|---|---|---|---|---|
+| Los 19 | Un modelo | 14,22% | 8,71% | 4,06% |
+| Los 19 | Dos modelos | 13,94% | 8,17% | 3,65% |
+| Los 10 desde octubre de 2015 | Un modelo | 13,09% | 7,63% | 3,20% |
+| Los 10 desde octubre de 2015 | Dos modelos | 13,08% | 7,24% | 2,69% |
+
+**Decisión:** queda un solo modelo. La regla pedía bajar el WMAPE por día 0,5 puntos en los 19 cortes, y bajó 0,28. Además, después de una semana atípica copia esa rareza: en el corte posterior al terremoto empeora 1,94 puntos.
+
+**Mejora futura:** el total de 10 días y el bias sí mejoran, y son las medidas más cercanas al pedido. Si se retoma, la regla debería fijarse sobre el total de 10 días y validarse con fechas nuevas.
+
 ### Pendientes
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
