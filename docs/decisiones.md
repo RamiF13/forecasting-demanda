@@ -729,6 +729,20 @@ Se volvió a evaluar la opción de dos modelos con el modelo final: uno para los
 
 **Mejora futura:** el total de 10 días y el bias sí mejoran, y son las medidas más cercanas al pedido. Si se retoma, la regla debería fijarse sobre el total de 10 días y validarse con fechas nuevas.
 
+### Regla del test final
+
+Definidas antes de realizarlo. Se evalúan las 7 ventanas de 10 días reservadas (2017-06-07 al 2017-08-15). Antes de cada ventana el modelo se vuelve a entrenar con todos los datos anteriores, como pasaría en producción, y se promedian las métricas de 3 semillas.
+
+**Qué se mide:** el total de 10 días de cada familia en cada tienda, porque es el período que cubre el pedido. El error por día se informa como referencia.
+
+**Condiciones para considerarlo útil:**
+
+- Le gana al naive estacional (copiar la semana pasada, la opción gratis) en 6 de las 7 ventanas o más.
+- En promedio, su WMAPE es al menos un 25% menor que el del naive estacional. En validación, desde octubre de 2015, fue un 36% menor.
+- El tamaño medio del bias es de 5% o menos, para arriba o para abajo. En validación fue de 3,2%. El modelo apunta a la venta esperada, y el margen para que no falte se agrega aparte, al calcular el pedido.
+
+**Si falla alguna condición:** se informa ese resultado como el oficial y se busca la causa. Si se corrige el modelo, la mejora se informa aparte y se comprueba en los 19 cortes de validación. Es una prueba más débil que el test, porque esos cortes ya se usaron para armar el modelo y no quedan disponibles datos posteriores.
+
 ### Pendientes
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
