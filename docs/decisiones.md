@@ -737,7 +737,7 @@ Definidas antes de realizarlo. Se evalúan las 7 ventanas de 10 días reservadas
 
 **Condiciones para considerarlo útil:**
 
-- Le gana al naive estacional (copiar la semana pasada, la opción gratis) en 6 de las 7 ventanas o más.
+- Le gana al naive estacional (copiar la semana pasada, la opción gratis) en 5 de las 7 ventanas o más. La primera versión pedía 6 y se corrigió antes de correr el test, porque dos ventanas arrancan un día 17. A mitad de mes las ventas son parejas y copiar la semana pasada casi no falla: 6,9% de error, contra 18,5% en las que arrancan un día 7 (medido entre octubre de 2015 y mayo de 2017, sin las fiestas ni el terremoto).
 - En promedio, su WMAPE es al menos un 25% menor que el del naive estacional. En validación, desde octubre de 2015, fue un 36% menor.
 - El tamaño medio del bias es de 5% o menos, para arriba o para abajo. En validación fue de 3,2%. El modelo apunta a la venta esperada, y el margen para que no falte se agrega aparte, al calcular el pedido.
 
