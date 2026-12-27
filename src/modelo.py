@@ -1,4 +1,3 @@
-
 import lightgbm as lgb
 import pandas as pd
 
@@ -33,23 +32,35 @@ def calcular_nivel(df, promedio_familia, columna='avg_28_normal'):
     return nivel.fillna(de_familia).clip(lower=1)
 
 
-def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13, nivel='nivel_mismo_dia'):
-    """Recibe el entrenamiento y la validación de un corte preparados y devuelve la predicción en unidades. Entrena LightGBM (tweedie) sobre la venta dividida por el nivel de la serie, con los lags divididos por ese mismo nivel y sin las filas marcadas como cero falso o venta residual. Cada fila pesa según su nivel, para que el error cuente igual que en unidades. extra es una lista de columnas adicionales. params reemplaza valores de PARAMS_ESTABLE. semilla controla el muestreo de filas y columnas. nivel es la columna que se usa como nivel de la serie."""
+def armar_relativo(df, promedio_familia, nivel, extra=None):
+    """Devuelve las features con los lags divididos por el nivel de la serie, y ese nivel."""
+    nivel_serie = calcular_nivel(df, promedio_familia, nivel)
+    X, _ = separar_X_y(df, extra=extra)
+    lags = [c for c in LAGS_RELATIVOS if c in X.columns]
+    return X.assign(**{c: X[c] / nivel_serie for c in lags}), nivel_serie
+
+
+def entrenar_relativo(df_entr, extra=None, params=None, semilla=13, nivel='nivel_mismo_dia'):
+    """Entrena LightGBM (tweedie) sobre la venta dividida por el nivel de la serie, con los lags divididos por ese mismo nivel y sin las filas marcadas como cero falso o venta residual. Cada fila pesa según su nivel, para que el error cuente igual que en unidades. extra es una lista de columnas adicionales. params reemplaza valores de PARAMS_ESTABLE. semilla controla el muestreo de filas y columnas. nivel es la columna que se usa como nivel de la serie. Devuelve un diccionario con el modelo y lo que hace falta para predecir."""
     params = {**PARAMS_ESTABLE, **(params or {})}
     semillas = {'bagging_seed': semilla, 'feature_fraction_seed': semilla, 'data_random_seed': semilla}
 
     limpio = df_entr[~df_entr['false_zero'] & ~df_entr['residual_sale']]
     promedio_familia = limpio.groupby(limpio['family'].astype(str))['sales'].mean()
-    nivel_entr = calcular_nivel(limpio, promedio_familia, nivel)
-    nivel_val = calcular_nivel(df_val, promedio_familia, nivel)
-
-    X_entr, y_entr = separar_X_y(limpio, extra=extra)
-    X_val, _ = separar_X_y(df_val, extra=extra)
-    lags = [c for c in LAGS_RELATIVOS if c in X_entr.columns]
-    X_entr = X_entr.assign(**{c: X_entr[c] / nivel_entr for c in lags})
-    X_val = X_val.assign(**{c: X_val[c] / nivel_val for c in lags})
+    X_entr, nivel_entr = armar_relativo(limpio, promedio_familia, nivel, extra)
 
     pesos = nivel_entr ** (2 - params['tweedie_variance_power'])
     modelo = lgb.LGBMRegressor(objective='tweedie', random_state=13, verbose=-1, **params, **semillas)
-    modelo.fit(X_entr, y_entr / nivel_entr, sample_weight=pesos)
-    return pd.Series(modelo.predict(X_val), index=X_val.index) * nivel_val
+    modelo.fit(X_entr, limpio['sales'] / nivel_entr, sample_weight=pesos)
+    return {'modelo': modelo, 'promedio_familia': promedio_familia, 'nivel': nivel, 'extra': extra}
+
+
+def predecir_relativo(entrenado, df):
+    """Recibe lo que devuelve entrenar_relativo y un DataFrame preparado, y devuelve la predicción en unidades."""
+    X, nivel_serie = armar_relativo(df, entrenado['promedio_familia'], entrenado['nivel'], entrenado['extra'])
+    return pd.Series(entrenado['modelo'].predict(X), index=X.index) * nivel_serie
+
+
+def lightgbm_relativo(df_entr, df_val, extra=None, params=None, semilla=13, nivel='nivel_mismo_dia'):
+    """Entrena con entrenar_relativo y devuelve la predicción de la validación en unidades. Los parámetros son los de entrenar_relativo."""
+    return predecir_relativo(entrenar_relativo(df_entr, extra, params, semilla, nivel), df_val)
