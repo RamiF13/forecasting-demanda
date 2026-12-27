@@ -743,7 +743,20 @@ Definidas antes de realizarlo. Se evalúan las 7 ventanas de 10 días reservadas
 
 **Si falla alguna condición:** se informa ese resultado como el oficial y se busca la causa. Si se corrige el modelo, la mejora se informa aparte y se comprueba en los 19 cortes de validación. Es una prueba más débil que el test, porque esos cortes ya se usaron para armar el modelo y no quedan disponibles datos posteriores.
 
+### Resultado del test final
+
+Se corrió una sola vez, el 26 de diciembre de 2026 (`notebooks/09_test_final.ipynb`). **El modelo cumple las tres condiciones.**
+
+| Condición | Se pedía | Resultado |
+|---|---|---|
+| Ventanas en que le gana al naive estacional | 5 de 7 | 6 de 7 |
+| Menos error que el naive estacional | 25% | 39,2% |
+| Tamaño medio del bias | 5% o menos | 3,07% |
+
+El WMAPE del total de 10 días fue de 7,65%, contra 12,58% del naive estacional. En validación había sido de 7,63%, así que el modelo rinde igual en fechas que nunca había visto. El WMAPE por día fue de 12,51%, contra 18,89%.
+
+**Dónde pierde:** en la ventana que arranca el 17 de junio (10,8% contra 7,5%), donde predijo un 8,7% de más. También cumple la primera versión de la regla, que pedía 6 ventanas.
+
 ### Pendientes
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
-- **Evaluación en el período de test reservado.** Se usa una sola vez, con el modelo cerrado.
