@@ -228,3 +228,7 @@ data/raw/*.csv
 
 # .env
 .env
+
+# Modelos
+
+/modelos/
