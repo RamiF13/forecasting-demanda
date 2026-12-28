@@ -757,6 +757,14 @@ El WMAPE del total de 10 días fue de 7,65%, contra 12,58% del naive estacional.
 
 **Dónde pierde:** en la ventana que arranca el 17 de junio (10,8% contra 7,5%), donde predijo un 8,7% de más. También cumple la primera versión de la regla, que pedía 6 ventanas.
 
-### Pendientes
+### Modelo final y predicciones guardadas
+
+**Modelo final** (`src/modelo_final.py`): se entrena con todos los datos, incluido el período de test, y se guarda en `modelos/modelo_final.joblib`. Usa la semilla 1, una de las tres que se midieron en el test. El archivo no se sube al repositorio, porque se regenera ejecutando el script.
+
+**Predicciones históricas** (`src/guardar_predicciones.py`): la tabla `modelo.predicciones_historicas` tiene la venta real, la predicción del modelo, la del naive estacional y el error de cada día, tienda y familia, en los 19 cortes de validación y las 7 ventanas del test. En cada corte el modelo se entrena solo con los datos anteriores, porque el modelo final ya vio esas fechas y su error saldría más chico que el real. Es la base para calcular el margen del pedido.
+
+Con la semilla 1, el WMAPE del total de 10 días es de 8,70% en los 19 cortes de validación y de 7,83% en el test. El naive estacional da 12,47% y 12,58%.
+
+### Pendiente para el cálculo del pedido
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
