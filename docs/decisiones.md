@@ -339,7 +339,7 @@ El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir
 
 ## Objetivo final verificable
 
-Cada 7 días, un pipeline orquestado corre de punta a punta sin intervención manual y publica, para las 1782 combinaciones tienda × familia (1609 con modelo de ML, 173 de baja rotación con regla simple), la demanda proyectada a 10 días y la cantidad sugerida de reposición bajo supuestos explícitos de lead time y nivel de servicio, con WMAPE mejor que naive estacional validado en backtesting temporal, consultable en una interfaz web desplegada (a definir en el punto 9 del roadmap)
+Cada 7 días, un pipeline orquestado corre de punta a punta sin intervención manual y publica, para las 1782 combinaciones tienda x familia (1609 con modelo de ML, 173 de baja rotación con regla simple), la demanda proyectada a 10 días y la cantidad sugerida de reposición bajo supuestos explícitos de lead time y nivel de servicio, con WMAPE mejor que naive estacional validado en backtesting temporal, consultable en una interfaz web desplegada (a definir en el punto 9 del roadmap)
 
 
 ## Carga cruda (capa raw)
@@ -768,3 +768,47 @@ Con la semilla 1, el WMAPE del total de 10 días es de 8,70% en los 19 cortes de
 ### Pendiente para el cálculo del pedido
 
 - **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
+
+
+## Margen del pedido
+
+**Fórmula:** pedido = venta esperada en 10 días + margen − stock actual. Lo que sobra se descuenta del pedido siguiente, así que el margen no se acumula. Notebook: `notebooks/10_margen_pedido.ipynb`.
+
+### Nivel de servicio por grupo
+
+Reemplaza el 95% único de "Supuestos de inventario". El nivel depende de cuánto peor es que falte una unidad a que sobre: nivel = costo de faltar / (costo de faltar + costo de sobrar). El dataset no trae costos ni vencimientos, así que son supuestos configurables.
+
+| Grupo | Nivel | Faltar es... | Familias |
+|---|---|---|---|
+| Frescos | 60% | 1,5 veces peor | PRODUCE, SEAFOOD, BREAD/BAKERY, PREPARED FOODS, MEATS, POULTRY |
+| Compra ocasional | 80% | 4 veces peor | AUTOMOTIVE, CELEBRATION, HARDWARE, HOME AND KITCHEN I y II, HOME APPLIANCES, LADIESWEAR, LAWN AND GARDEN, LINGERIE, MAGAZINES, PLAYERS AND ELECTRONICS, SCHOOL AND OFFICE SUPPLIES |
+| Vencen y licores | 90% | 9 veces peor | DAIRY, EGGS, DELI, LIQUOR,WINE,BEER |
+| Resto | 95% | 19 veces peor | Las demás |
+
+- **MEATS y POULTRY:** se asume venta fresca. Congelar es el último recurso y baja el precio.
+- **LIQUOR,WINE,BEER:** no vence, pero el modelo predijo de más en 5 de las 8 ventanas. Con 95% sobraba el 47% de la venta; con 90%, el 34%.
+
+### Cálculo del margen
+
+Margen = desvío del error del total de 10 días de cada familia en cada tienda x factor de la familia. El factor es el error, medido en desvíos, que cubre el nivel de servicio, y se calcula juntando todas las tiendas de la familia. No se usa el factor z de la campana, porque no se verificó que los errores tengan esa forma.
+
+**Ventanas usadas:** 8 de las 10 de validación desde octubre de 2015. Se excluyen para todas las familias la del 2015-12-09 (compras de Navidad) y la del 2016-04-21 (terremoto), porque el margen de todas las semanas cubre solo el error habitual. Con ellas, el margen de FROZEN FOODS era del 135% de la venta esperada; sin ellas, del 12%.
+
+**No se excluyó** la ventana del 2015-10-03, en la que HOME AND KITCHEN II vendió el doble. No se encontró la causa y no se repitió en octubre de 2014 ni de 2016.
+
+### Regla para evaluar el margen
+
+Definida antes de medirlo en las 7 ventanas del test. Se compara contra el naive estacional con su propio margen, calculado igual. Cada ventana se mide sola, sin pasar el sobrante a la siguiente.
+
+1. **El margen cumple:** el porcentaje de pedidos que alcanzaron queda a 5 puntos o menos del nivel en los grupos de 90% y 95%, y a 10 o menos en los de 60% y 80%.
+2. **El modelo pide mejor:** su costo (sobrante + faltante x cuántas veces peor es faltar) es menor que el del naive en 5 de las 7 ventanas o más, y también en promedio.
+3. **No sobra de más:** el sobrante sobre la venta no pasa del 10% en frescos, 20% en vencen y licores, 25% en el resto y 40% en compra ocasional.
+
+Si alguna condición falla, se informa ese resultado y no se ajusta el margen mirando el test.
+
+### Limitaciones
+
+- El factor sale de solo 8 fechas, compartidas por todas las tiendas. Una fecha rara puede definirlo.
+- El margen habitual no alcanza en diciembre ni en la temporada escolar. Necesitan un ajuste aparte.
+- 92 de las 1.707 series no tienen margen, por tener menos de 5 ventanas o desvío cero. Falta definir su regla.
+- En familias de pocas unidades el sobrante puede ser alto en porcentaje: BABY CARE llega al 117%, unas 8 unidades por tienda.
