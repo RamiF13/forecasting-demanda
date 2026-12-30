@@ -809,6 +809,37 @@ Si alguna condición falla, se informa ese resultado y no se ajusta el margen mi
 ### Limitaciones
 
 - El factor sale de solo 8 fechas, compartidas por todas las tiendas. Una fecha rara puede definirlo.
-- El margen habitual no alcanza en diciembre ni en la temporada escolar. Necesitan un ajuste aparte.
+- El margen habitual no alcanza en las temporadas. Diciembre se corrige en "Ajuste por temporada: diciembre". Falta la temporada escolar.
 - 92 de las 1.707 series no tienen margen, por tener menos de 5 ventanas o desvío cero. Falta definir su regla.
 - En familias de pocas unidades el sobrante puede ser alto en porcentaje: BABY CARE llega al 117%, unas 8 unidades por tienda.
+
+## Ajuste por temporada: diciembre
+
+En diciembre, el modelo se queda corto en algunas familias. Subir el margen no lo resuelve, porque el margen cubre lo imprevisible y esto se repite cada año. Se corrige la venta esperada, después de la predicción y sin tocar el modelo. Notebook: `notebooks/11_ajuste_temporada.ipynb`.
+
+**Pedido en temporada:** predicción x ajuste + margen − stock actual. El ajuste se aplica solo a los días del tramo.
+
+**Regla para ajustar:** el modelo se quedó corto un 10% o más, en el mismo tramo de diciembre, en 2014, 2015 y 2016. Se revisaron las 33 familias y solo tres casos la cumplen:
+
+| Familia | Días | Faltó en 2014 | 2015 | 2016 | Ajuste |
+|---|---|---|---|---|---|
+| FROZEN FOODS | 11 al 20 | 18% | 75% | 43% | x 1,45 |
+| GROCERY II | 21 al 31 | 25% | 23% | 26% | x 1,25 |
+| PLAYERS AND ELECTRONICS | 21 al 31 | 33% | 17% | 33% | x 1,27 |
+
+El ajuste es el promedio de los tres años. No se corrige la suba completa respecto de noviembre, porque el modelo ya captura la mayor parte.
+
+**Prueba:** se calculó el ajuste con 2014 y 2015 y se aplicó a 2016. La condición era que bajara el error por tienda.
+
+| Familia | Ajuste usado | Error sin ajuste | Error con ajuste | Faltó sin ajuste | Faltó con ajuste |
+|---|---|---|---|---|---|
+| FROZEN FOODS | x 1,46 | 31,0% | 16,4% | 30,4% | 6,9% |
+| GROCERY II | x 1,24 | 25,3% | 23,0% | 23,0% | 12,3% |
+| PLAYERS AND ELECTRONICS | x 1,25 | 27,9% | 18,6% | 26,2% | 12,2% |
+
+**Limitaciones:**
+
+- La prueba es algo optimista, porque los tres casos se eligieron mirando también 2016.
+- El ajuste de FROZEN FOODS sale de años muy distintos entre sí (de 18% a 75%).
+- FROZEN FOODS del 21 al 30 no cumple la regla (0%, 37% y 13%) y puede quedarse corta.
+- El tramo se midió del 21 al 30. Se aplica también al 31, sin haberlo medido.
