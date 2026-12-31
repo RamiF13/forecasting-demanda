@@ -806,6 +806,30 @@ Definida antes de medirlo en las 7 ventanas del test. Se compara contra el naive
 
 Si alguna condición falla, se informa ese resultado y no se ajusta el margen mirando el test.
 
+### Resultado del test del margen
+
+Se corrió el 31 de diciembre de 2026 en las 7 ventanas del test (`notebooks/12_test_margen.ipynb`). **El margen no cumple la regla:** falla la condición 1 y cumple las otras dos.
+
+| Condición | Se pedía | Resultado |
+|---|---|---|
+| 1. Grupos dentro de la tolerancia del nivel | 4 de 4 | **2 de 4** |
+| 2. Ventanas en que cuesta menos que el naive | 5 de 7 | 6 de 7 |
+| 2. Costo promedio contra el naive | Menor | 27% menor |
+| 3. Grupos dentro del límite de sobrante | 4 de 4 | 4 de 4 |
+
+| Grupo | Nivel | Pedidos que alcanzaron | Sobró / venta | Límite | Faltó / venta |
+|---|---|---|---|---|---|
+| Frescos | 60% | **71,2%** | 5,2% | 10% | 0,9% |
+| Compra ocasional | 80% | 85,2% | 27,9% | 40% | 7,1% |
+| Vencen y licores | 90% | **95,3%** | 19,9% | 20% | 0,3% |
+| Resto | 95% | 91,8% | 21,4% | 25% | 0,7% |
+
+**Dónde falla:** frescos y vencen y licores se pasan de la tolerancia por 1,2 y 0,3 puntos. En los dos el pedido alcanzó más seguido de lo buscado, así que el margen es más grande de lo necesario, no más chico.
+
+**Decisión:** se usa el margen como está y no se ajusta con estos resultados, porque el test dejaría de ser una prueba. Aun sin cumplir el nivel exacto, cuesta menos que copiar la semana pasada con su propio margen, y el sobrante queda dentro de los límites.
+
+**A vigilar:** el resto quedó por debajo de su nivel (91,8% contra 95%), y el sobrante de vencen y licores quedó al borde de su límite. El test no cubre diciembre ni la temporada escolar de la Costa. Quedaron afuera 474 de 11.637 pedidos, de series sin margen.
+
 ### Limitaciones
 
 - El factor sale de solo 8 fechas, compartidas por todas las tiendas. Una fecha rara puede definirlo.
