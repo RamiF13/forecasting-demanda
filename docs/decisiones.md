@@ -834,7 +834,7 @@ Se corrió el 31 de diciembre de 2026 en las 7 ventanas del test (`notebooks/12_
 
 - El factor sale de solo 8 fechas, compartidas por todas las tiendas. Una fecha rara puede definirlo.
 - El margen habitual no alcanza en las temporadas. Diciembre se corrige en "Ajuste por temporada: diciembre". La temporada escolar no se corrige: se avisa (ver "Temporada escolar: aviso sin ajuste").
-- 92 de las 1.707 series no tienen margen, por tener menos de 5 ventanas o desvío cero. Falta definir su regla.
+- 92 de las 1.707 series no tienen margen propio, por tener menos de 5 ventanas o desvío cero. Usan el de su familia (ver "Series sin margen propio o sin modelo").
 - En familias de pocas unidades el sobrante puede ser alto en porcentaje: BABY CARE llega al 117%, unas 8 unidades por tienda.
 
 ## Ajuste por temporada: diciembre
@@ -910,3 +910,39 @@ Bajó en dos de tres, así que no se adopta.
 - Hay solo tres temporadas completas, dos de la Costa y una de la Sierra.
 - La segunda prueba se diseñó después de ver el resultado de la primera, y para probar 2016 usa datos de 2017.
 - Las fechas de inicio se cargan a mano en `DBT_Forecasting/seeds/inicio_clases.csv`. Hay que agregarlas cada año.
+
+## Series sin margen propio o sin modelo
+
+### Con predicción pero sin margen propio
+
+Son las series con menos de 5 ventanas completas o cuyo error no varía. La más importante es la tienda 52, que abrió en abril de 2017.
+
+**Decisión:** el margen es la predicción por el porcentaje de margen de su familia, calculado con las tiendas que sí tienen margen propio. `BOOKS` no tiene ninguna, así que usa el porcentaje de su grupo (compra ocasional). Cuando una serie junta 5 ventanas, pasa a usar su propio margen.
+
+**Prueba** (`notebooks/12_test_margen.ipynb`): se usaron los 474 pedidos que habían quedado afuera del test del margen. La regla, fijada antes, pedía tres condiciones y cumple las tres.
+
+| | Tienda 52 | Otras series | Todas |
+|---|---|---|---|
+| Series | 31 | 49 | 80 |
+| Nivel buscado | 81,8% | 82,6% | 82,2% |
+| Pedidos que alcanzaron | 84,3% | 89,9% | 87,3% |
+| Sobró / venta | 12,7% | 77,0% | 12,8% |
+| Límite de sobrante | 20,1% | 39,6% | 20,2% |
+| Costo sin margen | 0,58 | 1,24 | 0,59 |
+| Costo con margen | 0,15 | 1,20 | 0,15 |
+
+**Limitación:** las otras 49 series, solas, no habrían cumplido. Se mantiene la misma regla porque sobran unas 6 unidades por pedido, son familias que no se pudren, y sin margen el costo sería mayor.
+
+### Sin modelo
+
+Son las 66 series con más del 90% de sus días reales en cero (`notebooks/13_series_baja_rotacion.ipynb`). De ellas, 53 nunca vendieron en esa tienda y 13 vendieron alguna vez.
+
+| Caso | Pedido |
+|---|---|
+| Nunca vendió | 0, con el aviso de que la tienda no trabaja esa familia |
+| Vendió alguna vez | Promedio por día de los últimos 3 meses x 10, redondeado para arriba |
+| Vendió alguna vez, pero no en los últimos 3 meses | 0, con un aviso para que decida el gerente |
+
+No se suma margen, porque el redondeo ya cumple esa función. Al 15 de agosto de 2017, la regla pide 2 unidades en total. No se validó con ventanas porque el volumen no lo justifica.
+
+**Limitación:** si no se repone, no se vende, y la regla sigue pidiendo 0. Por eso esos casos llevan aviso.
