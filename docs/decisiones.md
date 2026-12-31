@@ -313,7 +313,7 @@ Durante las pruebas de features, `tweedie` mejoró más que `regression` en casi
 
 **Decisión:** `tweedie` con variance power 1,3 pasa a ser el objetivo principal. Es el mejor valor en las dos métricas entre los de `tweedie`, y baja el WMAPE 0,9 puntos respecto de `regression`.
 
-**El costo es el bias:** -1,80% contra -0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o en el hito 8. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
+**El costo es el bias:** -1,80% contra -0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o al calcular el pedido. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
 
 `regression` se sigue evaluando en cada prueba, como referencia.
 
@@ -339,7 +339,7 @@ El pronóstico de demanda no es directamente una cantidad a pedir. Para traducir
 
 ## Objetivo final verificable
 
-Cada 7 días, un pipeline orquestado corre de punta a punta sin intervención manual y publica, para las 1782 combinaciones tienda x familia (1609 con modelo de ML, 173 de baja rotación con regla simple), la demanda proyectada a 10 días y la cantidad sugerida de reposición bajo supuestos explícitos de lead time y nivel de servicio, con WMAPE mejor que naive estacional validado en backtesting temporal, consultable en una interfaz web desplegada (a definir en el punto 9 del roadmap)
+Cada 7 días, un pipeline orquestado corre de punta a punta sin intervención manual y publica, para las 1782 combinaciones tienda x familia (1609 con modelo de ML, 173 de baja rotación con regla simple), la demanda proyectada a 10 días y la cantidad sugerida de reposición bajo supuestos explícitos de lead time y nivel de servicio, con WMAPE mejor que naive estacional validado en backtesting temporal, consultable en una interfaz web desplegada (a definir al construir la interfaz)
 
 
 ## Carga cruda (capa raw)
@@ -347,7 +347,7 @@ Cada 7 días, un pipeline orquestado corre de punta a punta sin intervención ma
 ### Destino
 Los siete CSV se cargan en PostgreSQL 17, corriendo en un contenedor Docker con volumen persistente. La versión se fija de forma explícita (postgres:17) para que el entorno sea reproducible en el tiempo.
 
-Se descartó SQLite pese a su simplicidad, porque bloquea el archivo completo en cada escritura (un solo escritor a la vez), lo que genera conflictos con la orquestación en paralelo prevista para el hito 10 (Airflow). PostgreSQL maneja escrituras concurrentes sin ese problema. Como beneficio secundario, incorpora Docker y Postgres al stack, ambos estándar en entornos de datos reales.
+Se descartó SQLite pese a su simplicidad, porque bloquea el archivo completo en cada escritura (un solo escritor a la vez), lo que genera conflictos con la orquestación en paralelo prevista con Airflow. PostgreSQL maneja escrituras concurrentes sin ese problema. Como beneficio secundario, incorpora Docker y Postgres al stack, ambos estándar en entornos de datos reales.
 
 ### Origen de los datos
 Los CSV crudos no se versionan en el repositorio: train.csv pesa ~116 MB, por encima del límite de 100 MB por archivo de GitHub. Se obtienen mediante la API de Kaggle; el procedimiento se documenta en el README. La exclusión es por tamaño: son datos públicos de Kaggle, sin restricción de licencia que impida compartirlos.
@@ -376,7 +376,7 @@ Qué transforma staging y qué no. La capa de staging se limita a limpieza estru
 incluir los artefactos de Kaggle. Se construyeron modelos de staging y tests también para test y sample_submission, que son artefactos del formato de competencia de Kaggle y no datos operativos del caso de uso. Se los mantuvo para dejar abierta la opción de generar una submission de Kaggle más adelante, sin tener que volver a tocar la capa de staging.
 
 ### Tests: 
-se declararon 32 tests de calidad de datos sobre los modelos de staging usando tests genéricos de DBT (not_null, unique) y dbt_utils.unique_combination_of_columns para las claves primarias compuestas. Los tests codifican las claves y restricciones halladas en la auditoría del hito 2 (por ejemplo, la PK compuesta date + store_number + family de stg_train). Nota: oil_price no lleva test not_null porque sus 43 nulos son esperados y forman parte de la fuente.
+se declararon 32 tests de calidad de datos sobre los modelos de staging usando tests genéricos de DBT (not_null, unique) y dbt_utils.unique_combination_of_columns para las claves primarias compuestas. Los tests codifican las claves y restricciones halladas en la auditoría inicial de los datos (por ejemplo, la PK compuesta date + store_number + family de stg_train). Nota: oil_price no lleva test not_null porque sus 43 nulos son esperados y forman parte de la fuente.
 
 ## Correciones
 
@@ -413,7 +413,7 @@ day_of_month: día del mes (1-31), captura posibles efectos de cobro.
 week_day: nombre del día de la semana en inglés (Monday-Sunday), captura el patrón semanal de compra. Cuenta con un test de accepted_values con los siete días en inglés, que detecta si el TRIM deja de funcionar o si cambia el idioma de la base.
 
 ### Granularidad
-El modelo "int_calendar" tiene granularidad de fecha (una fila por día). Las features de calendario dependen únicamente de la fecha, no de la tienda ni la familia, así que calcularlas una sola vez por día (sobre las fechas distintas, no sobre las 3M de filas del panel) evita recalcular lo mismo 1782 veces. Se une al panel por fecha en el ensamblado final del hito.
+El modelo "int_calendar" tiene granularidad de fecha (una fila por día). Las features de calendario dependen únicamente de la fecha, no de la tienda ni la familia, así que calcularlas una sola vez por día (sobre las fechas distintas, no sobre las 3M de filas del panel) evita recalcular lo mismo 1782 veces. Se une al panel por fecha en el ensamblado final del mart.
 
 ### Decisión:
 Se descartó la feature de estación. Se evaluó incluir una feature de estación del año y se descartó por dos razones: es redundante con month_number (la estación se deriva del mes), y porque Ecuador, al estar sobre la línea ecuatorial, no tiene estaciones marcadas como lo son en otras latitudes. Imponer las cuatro estaciones clásicas sería una categoría que no corresponde a la realidad del país al cual pertenece este modelo.
@@ -565,7 +565,7 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 
 **Temporada escolar:** días relativos al inicio de clases según el régimen escolar de la tienda (Costa o Sierra), de 28 días antes a 7 días después, y nulo fuera de esa ventana (`int_temporada_escolar`, con los seeds `regimen_escolar` e `inicio_clases`). Solo 2 de los 10 cortes tienen días de validación dentro de una ventana (2016-04-21 y 2016-09-02), así que el WMAPE total casi no puede detectarla. Se hizo un diagnóstico sobre esas filas (16.158), con la regla fijada antes de ver el resultado: aceptar si el WMAPE mejora al menos 1 punto sin empeorar el total más de 0,1. Resultado: el WMAPE pasa de 14,40% a 14,18% (-0,22), así que queda descartada.
 
-**Hallazgo pendiente para el hito 8:** en esas mismas filas, el bias pasa de -7,81% a -1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
+**Hallazgo pendiente para el cálculo del pedido:** en esas mismas filas, el bias pasa de -7,81% a -1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
 
 ## Cierre de la etapa de features
 
@@ -764,6 +764,27 @@ El WMAPE del total de 10 días fue de 7,65%, contra 12,58% del naive estacional.
 **Predicciones históricas** (`src/guardar_predicciones.py`): la tabla `modelo.predicciones_historicas` tiene la venta real, la predicción del modelo, la del naive estacional y el error de cada día, tienda y familia, en los 19 cortes de validación y las 7 ventanas del test. En cada corte el modelo se entrena solo con los datos anteriores, porque el modelo final ya vio esas fechas y su error saldría más chico que el real. Es la base para calcular el margen del pedido.
 
 Con la semilla 1, el WMAPE del total de 10 días es de 8,70% en los 19 cortes de validación y de 7,83% en el test. El naive estacional da 12,47% y 12,58%.
+
+### Revisión: precio del petróleo
+
+**Problema:** en la validación y en el test, el modelo recibió el precio del petróleo de cada día a predecir, que en la realidad no se conoce. Era una fuga de información.
+
+**Prueba** (`notebooks/14_petroleo_conocido.ipynb`): en cada ventana se entrenó una vez y se predijo dos, con el precio real y repitiendo el último conocido. Error del total de 10 días, con la semilla 1:
+
+| Etapa | Error del modelo con el precio real | Error del modelo con el último precio conocido |
+|---|---|---|
+| Validación, 10 ventanas desde octubre de 2015 | 7,63% | 7,50% |
+| Test, 7 ventanas | 7,83% | 7,30% |
+
+Con el último precio, el modelo sigue cumpliendo la regla del test: le gana al naive en 7 de 7 ventanas, con un 42% menos de error y un tamaño medio del bias de 2,83%. La fuga no inflaba los resultados. El resultado oficial del test sigue siendo el original.
+
+**Decisión:** al pronosticar se repite el último precio conocido. No se hace un modelo para el petróleo, porque ni siquiera el precio real mejora el pronóstico.
+
+**Debilidad encontrada:** el modelo reacciona demasiado al petróleo. Casi toda la mejora del test sale de la ventana del 17 de junio de 2017, donde una baja de 44,73 a 42,48 dólares lo hacía predecir un 10% de más. En las otras seis, el error sube unos 0,4 puntos en promedio.
+
+**Mejora futura:** probar el modelo sin el petróleo, comparándolo solo en validación.
+
+**Limitación:** el margen del pedido se calculó con los errores del precio real.
 
 ### Pendiente para el cálculo del pedido
 
