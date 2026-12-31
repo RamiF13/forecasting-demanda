@@ -381,7 +381,7 @@ se declararon 32 tests de calidad de datos sobre los modelos de staging usando t
 ## Correciones
 
 ### Se eliminó la columna id de stg_train.
-Originalmente se mantuvo en staging como parte de la limpieza estructural sin cuestionarla. Al diseñar la reconstrucción del calendario en el hito 6 (agregar filas para los 4 días de Navidad ausentes), se identificó que id no tiene forma de generarse con un valor coherente para esas filas sintéticas: es un correlativo de fila propio del CSV de origen. No cumplía ninguna función y complicaba la construcción de filas nuevas. A diferencia de stg_test y stg_sample_submission, donde id sí se mantiene porque es la clave para emparejar predicciones con filas al armar una submission de Kaggle.
+Originalmente se mantuvo en staging como parte de la limpieza estructural sin cuestionarla. Al diseñar la reconstrucción del calendario (agregar filas para los 4 días de Navidad ausentes), se identificó que id no tiene forma de generarse con un valor coherente para esas filas sintéticas: es un correlativo de fila propio del CSV de origen. No cumplía ninguna función y complicaba la construcción de filas nuevas. A diferencia de stg_test y stg_sample_submission, donde id sí se mantiene porque es la clave para emparejar predicciones con filas al armar una submission de Kaggle.
 
 ## Feature "work_day", día laborable por tienda
 

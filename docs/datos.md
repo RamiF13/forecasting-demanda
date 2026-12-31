@@ -29,7 +29,7 @@ Ninguna columna sola puede ser PK: ninguna llega a 350 valores distintos
 "transferred" = True invierte el sentido de la fila: ese día el feriado no se celebró
 El dataset registra cualquier evento que pueda mover ventas, no solo feriados.
 ### Interesante
-Pendiente H6: agregar la tabla a una fila por (date, locale_name) antes de unirla, decidiendo qué hacer cuando hay varios eventos el mismo día.
+Pendiente al construir las features: agregar la tabla a una fila por (date, locale_name) antes de unirla, decidiendo qué hacer cuando hay varios eventos el mismo día.
 ### Interesante
 
 ## stores.csv
@@ -73,7 +73,7 @@ Exógena macroeconómica.
 
 
 ### Pendiente
-Pendiente H6: reindexar contra el calendario completo y aplicar forward fill. El primer valor necesita tratamiento aparte, no hay nada previo que arrastrar.
+Pendiente al construir las features: reindexar contra el calendario completo y aplicar forward fill. El primer valor necesita tratamiento aparte, no hay nada previo que arrastrar.
 ### Pendiente
 
 Como predictor solo sirve rezagada: el precio del barril del día que se pronostica no se conoce al momento de pronosticar.
