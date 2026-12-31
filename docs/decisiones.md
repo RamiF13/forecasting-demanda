@@ -132,19 +132,19 @@ Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicc
 | Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
 |---|---|---|---|
 | Naive simple | 32,9% | +0,1% | 18,3% |
-| Naive estacional (vara) | 21,1% | −1,0% | 7,8% |
+| Naive estacional (vara) | 21,1% | -1,0% | 7,8% |
 | **LightGBM** | **17,9%** | **+0,9%** | **4,2%** |
 
 **Supera la vara:** 3,2 puntos menos de WMAPE que el naive estacional (un 15% menos de error relativo), y le gana en 8 de los 10 cortes. Pierde en 2014-02-07 (31,1% contra 24,8%), el corte con menos historia (un año), y en 2017-01-14 (19,8% contra 12,0%).
 
-**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+17,7%), se mantiene entre −6,1% y +3,8%.
+**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+17,7%), se mantiene entre -6,1% y +3,8%.
 
 **Reproducibilidad: el orden de las filas importa.** La primera versión de `cargar_mart` leía el mart sin `ORDER BY`, y Postgres no garantiza el orden de las filas. Los baselines no dependen del orden, pero LightGBM sí (los bins de cada feature se arman a partir de una muestra de filas por posición), así que el mismo código daba resultados distintos en cada sesión (17,7% y 17,8% en corridas previas). Se agregó `ORDER BY date, store_number, family` a la consulta y se verificó que dos corridas con el kernel reiniciado dan resultados idénticos. Los números de esta sección corresponden a la versión ordenada. La comparación anterior entre semillas (13 y 42) quedó invalidada, porque se hizo sin orden fijo y no se puede separar el efecto de la semilla del efecto del orden.
 
 **Preguntas abiertas para el análisis de errores (7.9):**
-- Predicciones negativas: en el primer corte, el 9,4% de las predicciones salieron negativas (mínimo −2,8). Candidato: un objetivo como tweedie o poisson.
+- Predicciones negativas: en el primer corte, el 9,4% de las predicciones salieron negativas (mínimo -2,8). Candidato: un objetivo como tweedie o poisson.
 - Por qué pierde en 2017-01-14, un corte con mucha historia donde el naive estacional anduvo muy bien.
-- Los últimos tres cortes tienen bias negativo (−6,1%, −3,8%, −3,0%): verificar si es una tendencia a quedarse corto.
+- Los últimos tres cortes tienen bias negativo (-6,1%, -3,8%, -3,0%): verificar si es una tendencia a quedarse corto.
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`).
 
@@ -155,7 +155,7 @@ Mismo modelo y misma validación que la sección anterior, con el filtro de seri
 | Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
 |---|---|---|---|
 | Naive simple | 32,9% | +0,1% | 18,3% |
-| Naive estacional | 21,0% | −1,1% | 7,6% |
+| Naive estacional | 21,0% | -1,1% | 7,6% |
 | **LightGBM** | **17,0%** | **+0,1%** | **3,5%** |
 
 **Contra la vara:** 4,0 puntos menos de WMAPE que el naive estacional (un 19% menos de error relativo). Gana en 9 de los 10 cortes; solo pierde en 2017-01-14 (20,2% contra 12,0%), por los lags que miran las fiestas de diciembre (ver "Análisis de errores: corte 2017-01-14").
@@ -167,14 +167,14 @@ LightGBM con valores por defecto (semilla 13), sin lag_7, entrenado sin las fila
 | Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
 |---|---|---|---|
 | Naive simple | 32,9% | +0,1% | 18,3% |
-| Naive estacional | 21,0% | −1,1% | 7,6% |
-| **LightGBM** | **17,1%** | **−0,3%** | **3,6%** |
+| Naive estacional | 21,0% | -1,1% | 7,6% |
+| **LightGBM** | **17,1%** | **-0,3%** | **3,6%** |
 
 **Qué cambió respecto del primer modelo:** el WMAPE bajó de 17,9% a 17,1%. Casi toda la mejora está en el primer corte (2014-02-07), que pasó de 31,1% a 24,4%: es el corte con más ceros falsos en su historia de entrenamiento. Los naive casi no cambian, porque solo se modificó su validación en los cortes tempranos.
 
 **Contra la vara:** 3,9 puntos menos de WMAPE que el naive estacional (un 19% menos de error relativo). Gana en 8 de los 10 cortes y pierde en 2014-02-07 (24,4% contra 23,5%) y en 2017-01-14 (20,1% contra 12,0%).
 
-**Sesgo:** salvo el primer corte (+10,0%), se mantiene entre −6,5% y +4,7%. Los últimos tres cortes siguen con bias negativo (−6,5%, −3,7%, −2,9%). Es el efecto de la tendencia creciente de las ventas sumado a que los árboles no extrapolan, documentado en el análisis de errores.
+**Sesgo:** salvo el primer corte (+10,0%), se mantiene entre -6,5% y +4,7%. Los últimos tres cortes siguen con bias negativo (-6,5%, -3,7%, -2,9%). Es el efecto de la tendencia creciente de las ventas sumado a que los árboles no extrapolan, documentado en el análisis de errores.
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`) y `src/separar_corte.py`.
 
@@ -199,19 +199,19 @@ Primer modelo: LightGBM con valores por defecto (semilla 13), sin lag_7, predicc
 | Modelo | WMAPE promedio | Bias promedio | Bias absoluto promedio |
 |---|---|---|---|
 | Naive simple | 32,9% | +0,1% | 18,3% |
-| Naive estacional (vara) | 21,1% | −1,0% | 7,8% |
+| Naive estacional (vara) | 21,1% | -1,0% | 7,8% |
 | **LightGBM** | **17,8%** | **+1,0%** | **4,2%** |
 
 **Supera la vara:** 3,3 puntos menos de WMAPE que el naive estacional (un 16% menos de error relativo), y le gana en 8 de los 10 cortes. Pierde en 2014-02-07 (31,0% contra 24,8%), el corte con menos historia (un año), y en 2017-01-14 (19,7% contra 12,0%).
 
-**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+18,9%), se mantiene entre −6,6% y +3,7%.
+**El sesgo es chico de verdad:** a diferencia de los baselines, el bias bajo no es una compensación entre cortes. Salvo el primer corte (+18,9%), se mantiene entre -6,6% y +3,7%.
 
 **La semilla mueve los resultados por corte.** Con semilla 42 el primer corte dio 29,1% y con 13 dio 31,0%; el promedio pasó de 17,7% a 17,8%. Al comparar experimentos se mira el promedio de los 10 cortes, no diferencias chicas en un corte.
 
 **Preguntas abiertas para el análisis de errores (7.9):**
-- Predicciones negativas: en el primer corte, cerca del 10% de las predicciones salieron negativas (mínimo −139). Candidato: un objetivo como tweedie o poisson.
+- Predicciones negativas: en el primer corte, cerca del 10% de las predicciones salieron negativas (mínimo -139). Candidato: un objetivo como tweedie o poisson.
 - Por qué pierde en 2017-01-14, un corte con mucha historia donde el naive estacional anduvo muy bien.
-- Los últimos tres cortes tienen bias negativo (−6,6%, −2,8%, −2,7%): verificar si es una tendencia a quedarse corto.
+- Los últimos tres cortes tienen bias negativo (-6,6%, -2,8%, -2,7%): verificar si es una tendencia a quedarse corto.
 
 **Implementación:** `src/modelo.py` (`lightgbm_default`).
 
@@ -271,13 +271,13 @@ El efecto depende de la familia:
 |---|---|---|---|
 | `LIQUOR,WINE,BEER` | 76,1% | 29,8% | +67,7% |
 | `FROZEN FOODS` | 63,5% | 21,6% | +51,4% |
-| `BEVERAGES` | 20,4% | 11,7% | −11,1% |
-| `BREAD/BAKERY` | 20,0% | 10,1% | −11,3% |
-| `GROCERY I` | 17,3% | 10,1% | −4,1% |
+| `BEVERAGES` | 20,4% | 11,7% | -11,1% |
+| `BREAD/BAKERY` | 20,0% | 10,1% | -11,3% |
+| `GROCERY I` | 17,3% | 10,1% | -4,1% |
 
 - En las familias que se disparan en las fiestas (bebidas alcohólicas, congelados), el modelo arrastra el pico de diciembre a enero y se pasa por mucho.
 - En las familias de consumo diario se queda corto. La causa no está verificada: puede ser la tendencia creciente o los días cerrados y atípicos de las fiestas dentro de las ventanas.
-- Los dos efectos se compensan en parte: el bias total del corte es de −3,7%.
+- Los dos efectos se compensan en parte: el bias total del corte es de -3,7%.
 
 **Candidatas para corregirlo (etapa de features):** un lag de 364 días, que compara con la misma época del año anterior, y un lag de 60 días, que en enero mira un período sin fiestas.
 
@@ -287,12 +287,12 @@ Se compararon tres funciones de pérdida sobre los 10 cortes, con el resto igual
 
 | Objetivo | WMAPE | Bias |
 |---|---|---|
-| `regression` (por defecto) | 17,1% | −0,3% |
-| `poisson` | 17,4% | −1,4% |
-| `tweedie` | 16,4% | −3,4% |
+| `regression` (por defecto) | 17,1% | -0,3% |
+| `poisson` | 17,4% | -1,4% |
+| `tweedie` | 16,4% | -3,4% |
 
 - **`poisson`** queda descartado: es peor en las dos métricas.
-- **`tweedie`** baja el WMAPE 0,7 puntos, pero la ganancia sale casi entera de dos cortes atípicos (2014-02-07, con poca historia, y 2016-04-21, el del terremoto) y pierde 3,5 puntos en 2015-07-28. Además corre las predicciones unos 3 puntos para abajo: el bias pasa a −3,4%, y en algunos cortes llega a −8%. Quedarse corto es el error más caro para el gerente, porque implica quedarse sin stock.
+- **`tweedie`** baja el WMAPE 0,7 puntos, pero la ganancia sale casi entera de dos cortes atípicos (2014-02-07, con poca historia, y 2016-04-21, el del terremoto) y pierde 3,5 puntos en 2015-07-28. Además corre las predicciones unos 3 puntos para abajo: el bias pasa a -3,4%, y en algunos cortes llega a -8%. Quedarse corto es el error más caro para el gerente, porque implica quedarse sin stock.
 
 **Decisión:** se mantiene `regression` como base. `tweedie` no se descarta: pasa a la etapa de ajuste de parámetros, junto con su `tweedie_variance_power` (por defecto 1,5). Durante la etapa de features, cada feature se evalúa con los dos objetivos.
 
@@ -304,16 +304,16 @@ Durante las pruebas de features, `tweedie` mejoró más que `regression` en casi
 
 | Objetivo | WMAPE | Bias |
 |---|---|---|
-| `regression` | 16,47% | −0,48% |
-| `tweedie` 1,1 | 16,02% | −3,19% |
-| **`tweedie` 1,3** | **15,57%** | **−1,80%** |
-| `tweedie` 1,5 (por defecto) | 15,77% | −2,40% |
-| `tweedie` 1,7 | 16,51% | −3,31% |
-| `tweedie` 1,9 | 17,62% | −4,17% |
+| `regression` | 16,47% | -0,48% |
+| `tweedie` 1,1 | 16,02% | -3,19% |
+| **`tweedie` 1,3** | **15,57%** | **-1,80%** |
+| `tweedie` 1,5 (por defecto) | 15,77% | -2,40% |
+| `tweedie` 1,7 | 16,51% | -3,31% |
+| `tweedie` 1,9 | 17,62% | -4,17% |
 
 **Decisión:** `tweedie` con variance power 1,3 pasa a ser el objetivo principal. Es el mejor valor en las dos métricas entre los de `tweedie`, y baja el WMAPE 0,9 puntos respecto de `regression`.
 
-**El costo es el bias:** −1,80% contra −0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o en el hito 8. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
+**El costo es el bias:** -1,80% contra -0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o en el hito 8. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
 
 `regression` se sigue evaluando en cada prueba, como referencia.
 
@@ -539,17 +539,17 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 
 | Ronda | Base | Feature | WMAPE tweedie | Bias tweedie | WMAPE regression | Decisión |
 |---|---|---|---|---|---|---|
-| 1 | original (16,30%) | Tipo y cluster de tienda | 16,28% (−0,02) | −3,12% | 16,95% (−0,09) | Descartada |
-| 1 | original (16,30%) | Lag 60 | 15,62% (−0,68) | −1,66% | 17,23% (+0,20) | Se vuelve a probar en la ronda 2 |
-| 1 | original (16,30%) | **Lag 364** | **15,57% (−0,73)** | −1,80% | 16,47% (−0,56) | **Aceptada** |
-| 2 | lag 364 (15,57%) | Tipo de día | 15,29% (−0,28) | −2,22% | 16,46% (−0,01) | Pasa |
-| 2 | lag 364 (15,57%) | Lag 60 | 15,41% (−0,16) | −2,03% | 16,41% (−0,06) | Pasa |
-| 2 | lag 364 (15,57%) | Intensidad de promo | 15,56% (−0,01) | −2,80% | 16,62% (+0,15) | Descartada |
-| 2 | lag 364 (15,57%) | Promos de la tienda | 15,48% (−0,09) | −2,13% | 16,68% (+0,20) | Descartada |
-| 3 | lag 364 (15,57%) | **Tipo de día + lag 60** | **15,14% (−0,43)** | −1,45% | 16,49% (+0,02) | **Aceptadas** |
-| 4 | lag 364 + tipo de día + lag 60 (15,14%) | Temporada escolar | 15,16% (+0,02) | −1,94% | 16,32% (−0,17) | Descartada |
+| 1 | original (16,30%) | Tipo y cluster de tienda | 16,28% (-0,02) | -3,12% | 16,95% (-0,09) | Descartada |
+| 1 | original (16,30%) | Lag 60 | 15,62% (-0,68) | -1,66% | 17,23% (+0,20) | Se vuelve a probar en la ronda 2 |
+| 1 | original (16,30%) | **Lag 364** | **15,57% (-0,73)** | -1,80% | 16,47% (-0,56) | **Aceptada** |
+| 2 | lag 364 (15,57%) | Tipo de día | 15,29% (-0,28) | -2,22% | 16,46% (-0,01) | Pasa |
+| 2 | lag 364 (15,57%) | Lag 60 | 15,41% (-0,16) | -2,03% | 16,41% (-0,06) | Pasa |
+| 2 | lag 364 (15,57%) | Intensidad de promo | 15,56% (-0,01) | -2,80% | 16,62% (+0,15) | Descartada |
+| 2 | lag 364 (15,57%) | Promos de la tienda | 15,48% (-0,09) | -2,13% | 16,68% (+0,20) | Descartada |
+| 3 | lag 364 (15,57%) | **Tipo de día + lag 60** | **15,14% (-0,43)** | -1,45% | 16,49% (+0,02) | **Aceptadas** |
+| 4 | lag 364 + tipo de día + lag 60 (15,14%) | Temporada escolar | 15,16% (+0,02) | -1,94% | 16,32% (-0,17) | Descartada |
 
-**Base vigente:** `lag_364`, `day_type` y `lag_60`, con 15,14% de WMAPE y −1,45% de bias en `tweedie` 1,3.
+**Base vigente:** `lag_364`, `day_type` y `lag_60`, con 15,14% de WMAPE y -1,45% de bias en `tweedie` 1,3.
 
 **Tipo y cluster de tienda:** la motivación fue ayudar a tiendas nuevas como la 52. En el último corte, su WMAPE empeoró de 8,75% a 9,26%. El modelo base ya la predice bien (llevaba 38 días abierta, con lags propios). El efecto esperado estaría en los primeros días tras una apertura, que ningún corte cubre. Además, son atributos fijos de cada tienda que `store_number` ya contiene.
 
@@ -559,13 +559,13 @@ Cada feature se prueba contra la base vigente, que arranca en la vara (LightGBM 
 
 **Tipo de día:** distingue feriado, puente, día adicional, evento y día normal (`int_day_type`), excluyendo los días del terremoto, que no se conocían de antemano. Mejora con `tweedie` pero no con `regression`. Limitación: los días donde más debería aportar (los "Additional" previos a Navidad) no caen en ninguna ventana de validación ni en el test.
 
-**Tipo de día + lag 60:** cada una pasaba el criterio por separado, pero sus mejoras no tenían por qué sumarse. Juntas mejoran 0,43 puntos, 0,15 más que la mejor de las dos sola, y el bias se acerca a cero (de −1,80% a −1,45%), cuando cada una por separado lo empeoraba.
+**Tipo de día + lag 60:** cada una pasaba el criterio por separado, pero sus mejoras no tenían por qué sumarse. Juntas mejoran 0,43 puntos, 0,15 más que la mejor de las dos sola, y el bias se acerca a cero (de -1,80% a -1,45%), cuando cada una por separado lo empeoraba.
 
 **Promos:** `promo_intensity` (promos del día respecto del promedio de las 4 semanas anteriores de la serie) y `store_promotions` (total de promos de la tienda ese día), en `int_promos`. Ninguna pasa el criterio. Con `tweedie` 1,5, la intensidad mejoraba 0,31 puntos; con 1,3, nada: la mejora dependía del parámetro, así que no era robusta. Supuesto: las promociones del día a predecir se conocen de antemano (son planificadas), igual que `onpromotion`.
 
-**Temporada escolar:** días relativos al inicio de clases según el régimen escolar de la tienda (Costa o Sierra), de 28 días antes a 7 días después, y nulo fuera de esa ventana (`int_temporada_escolar`, con los seeds `regimen_escolar` e `inicio_clases`). Solo 2 de los 10 cortes tienen días de validación dentro de una ventana (2016-04-21 y 2016-09-02), así que el WMAPE total casi no puede detectarla. Se hizo un diagnóstico sobre esas filas (16.158), con la regla fijada antes de ver el resultado: aceptar si el WMAPE mejora al menos 1 punto sin empeorar el total más de 0,1. Resultado: el WMAPE pasa de 14,40% a 14,18% (−0,22), así que queda descartada.
+**Temporada escolar:** días relativos al inicio de clases según el régimen escolar de la tienda (Costa o Sierra), de 28 días antes a 7 días después, y nulo fuera de esa ventana (`int_temporada_escolar`, con los seeds `regimen_escolar` e `inicio_clases`). Solo 2 de los 10 cortes tienen días de validación dentro de una ventana (2016-04-21 y 2016-09-02), así que el WMAPE total casi no puede detectarla. Se hizo un diagnóstico sobre esas filas (16.158), con la regla fijada antes de ver el resultado: aceptar si el WMAPE mejora al menos 1 punto sin empeorar el total más de 0,1. Resultado: el WMAPE pasa de 14,40% a 14,18% (-0,22), así que queda descartada.
 
-**Hallazgo pendiente para el hito 8:** en esas mismas filas, el bias pasa de −7,81% a −1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
+**Hallazgo pendiente para el hito 8:** en esas mismas filas, el bias pasa de -7,81% a -1,27%. Sin la feature, el modelo se queda corto casi un 8% en la temporada escolar. Es un sesgo concentrado en una época del año, que un factor de corrección global no va a resolver. Cuando se corrija el bias, esta feature vuelve a ser candidata, con un criterio pensado para el sesgo.
 
 ## Cierre de la etapa de features
 
@@ -605,7 +605,7 @@ Las secciones que siguen están en el orden en que se tomaron las decisiones, as
 
 **Solución:** los lags de 14, 21 y 28 días y las medias de 7 y 28 días saltean diciembre y usan el mismo día de la semana de las últimas semanas normales. Si el día a predecir es de diciembre, se mantienen los lags originales, para no quedarse corto en el mes de más venta. Se eligió el mes completo por criterio de calendario, sin mirar los picos.
 
-**Resultado:** en 2017-01-14 el WMAPE baja 3,3 puntos con y sin las features extra, y el promedio de los otros nueve cortes no cambia (−0,04 y −0,10). En los 10 cortes pasa de 15,29% a 14,92%.
+**Resultado:** en 2017-01-14 el WMAPE baja 3,3 puntos con y sin las features extra, y el promedio de los otros nueve cortes no cambia (-0,04 y -0,10). En los 10 cortes pasa de 15,29% a 14,92%.
 
 **Limitaciones:** la evidencia sale de un solo enero, y ese corte tiene una variación por azar de tamaño parecido a la mejora. Se mantiene porque ataca una causa conocida. Ningún corte cubre del 20 al 31 de diciembre. En 2017-01-14 el modelo sigue perdiendo contra el naive estacional (16,5% contra 12,0%).
 
@@ -617,7 +617,7 @@ Se entrenaron 5 modelos iguales, cambiando solo la semilla que elige al azar el 
 
 Desde ahí, cada medición promedia 3 semillas y se agregaron 9 cortes nuevos, en el punto medio entre los originales. Sirven como control, porque no se habían usado para ninguna decisión.
 
-**Descartado:** promediar 5 modelos. Con los parámetros anteriores bajaba el WMAPE 0,06 puntos y empeoraba el bias de −1,10% a −1,82%.
+**Descartado:** promediar 5 modelos. Con los parámetros anteriores bajaba el WMAPE 0,06 puntos y empeoraba el bias de -1,10% a -1,82%.
 
 ### Target relativo
 
@@ -638,7 +638,7 @@ Comparación final, sin features extra:
 
 | Cortes | Efecto en WMAPE |
 |---|---|
-| Los 10 originales, donde se eligieron | −0,48 |
+| Los 10 originales, donde se eligieron | -0,48 |
 | Los 9 nuevos | 0,00 |
 
 Es sobreajuste a los cortes de validación: después de muchas pruebas sobre las mismas fechas, se eligieron features que servían para esas fechas y no en general.
@@ -647,7 +647,7 @@ También se descartaron, en rondas anteriores al modelo estable, los días desde
 
 ### Corrección de los días cerrados
 
-**Cómo se detectó:** al buscar de dónde salía el bias negativo desde 2016, ninguna familia ni tienda lo explicaba, pero los domingos sí: con el 20% de la venta, aportaban la mitad del faltante. El peor era el 15 de enero de 2017 (−36%), cuyo `lag_14` caía en el 1 de enero, con las tiendas cerradas, y se tomaba como una venta normal.
+**Cómo se detectó:** al buscar de dónde salía el bias negativo desde 2016, ninguna familia ni tienda lo explicaba, pero los domingos sí: con el 20% de la venta, aportaban la mitad del faltante. El peor era el 15 de enero de 2017 (-36%), cuyo `lag_14` caía en el 1 de enero, con las tiendas cerradas, y se tomaba como una venta normal.
 
 **Causa:** `work_day` salía de la tabla de feriados y no coincidía con la realidad.
 
@@ -656,11 +656,11 @@ También se descartaron, en rondas anteriores al modelo estable, los días desde
 
 **Definición vigente:** las tiendas cierran solo el 1 de enero y el 25 de diciembre. `work_day` usa únicamente el calendario, porque también es una feature del día a predecir y calcularla con ventas sería fuga. En los lags, que miran días ya pasados, se anula además cualquier día en que la tienda no vendió nada.
 
-**Resultado en los 19 cortes:** el bias absoluto baja de 4,5% a 3,7% y el WMAPE no cambia de forma relevante (15,16% a 15,25%). Desde 2016, el bias pasa de −5,0% a −3,7%. Se mantiene porque corrige un dato equivocado.
+**Resultado en los 19 cortes:** el bias absoluto baja de 4,5% a 3,7% y el WMAPE no cambia de forma relevante (15,16% a 15,25%). Desde 2016, el bias pasa de -5,0% a -3,7%. Se mantiene porque corrige un dato equivocado.
 
 ### Nivel del mismo día de la semana
 
-**Problema:** el target relativo dividía por un promedio de 28 días que mezcla todos los días de la semana. El modelo tenía que aprender solo cuánto más alto es un domingo, y se quedaba corto en los picos (−10,8% los domingos).
+**Problema:** el target relativo dividía por un promedio de 28 días que mezcla todos los días de la semana. El modelo tenía que aprender solo cuánto más alto es un domingo, y se quedaba corto en los picos (-10,8% los domingos).
 
 **Solución:** el nivel es el promedio de los últimos 10 días válidos del mismo día de la semana (`nivel_mismo_dia` en `int_lags`), terminando 14 días antes del día a predecir. Saltea diciembre, los cierres y los apagones, y busca más atrás hasta juntar 10.
 
@@ -697,7 +697,7 @@ Se probaron 60 combinaciones al azar en los 10 cortes originales, con una semill
 
 **Decisión:** cumple las tres condiciones y se adopta. `PARAMS_ESTABLE` pasa a 600 árboles con `learning_rate` 0,03, 63 hojas, todas las filas, 60% de las columnas, `reg_lambda` 1 y variance power 1,1.
 
-**Lo que no resuelve:** el bias desde octubre de 2015 pasa de −2,38% a −2,82%.
+**Lo que no resuelve:** el bias desde octubre de 2015 pasa de -2,38% a -2,82%.
 
 ### Comparación con una regresión lineal
 
@@ -767,12 +767,12 @@ Con la semilla 1, el WMAPE del total de 10 días es de 8,70% en los 19 cortes de
 
 ### Pendiente para el cálculo del pedido
 
-- **Fines de semana.** Siguen siendo los días con más faltante (−4,3% desde octubre de 2015, y −6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
+- **Fines de semana.** Siguen siendo los días con más faltante (-4,3% desde octubre de 2015, y -6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
 
 
 ## Margen del pedido
 
-**Fórmula:** pedido = venta esperada en 10 días + margen − stock actual. Lo que sobra se descuenta del pedido siguiente, así que el margen no se acumula. Notebook: `notebooks/10_margen_pedido.ipynb`.
+**Fórmula:** pedido = venta esperada en 10 días + margen - stock actual. Lo que sobra se descuenta del pedido siguiente, así que el margen no se acumula. Notebook: `notebooks/10_margen_pedido.ipynb`.
 
 ### Nivel de servicio por grupo
 
@@ -809,7 +809,7 @@ Si alguna condición falla, se informa ese resultado y no se ajusta el margen mi
 ### Limitaciones
 
 - El factor sale de solo 8 fechas, compartidas por todas las tiendas. Una fecha rara puede definirlo.
-- El margen habitual no alcanza en las temporadas. Diciembre se corrige en "Ajuste por temporada: diciembre". Falta la temporada escolar.
+- El margen habitual no alcanza en las temporadas. Diciembre se corrige en "Ajuste por temporada: diciembre". La temporada escolar no se corrige: se avisa (ver "Temporada escolar: aviso sin ajuste").
 - 92 de las 1.707 series no tienen margen, por tener menos de 5 ventanas o desvío cero. Falta definir su regla.
 - En familias de pocas unidades el sobrante puede ser alto en porcentaje: BABY CARE llega al 117%, unas 8 unidades por tienda.
 
@@ -817,7 +817,7 @@ Si alguna condición falla, se informa ese resultado y no se ajusta el margen mi
 
 En diciembre, el modelo se queda corto en algunas familias. Subir el margen no lo resuelve, porque el margen cubre lo imprevisible y esto se repite cada año. Se corrige la venta esperada, después de la predicción y sin tocar el modelo. Notebook: `notebooks/11_ajuste_temporada.ipynb`.
 
-**Pedido en temporada:** predicción x ajuste + margen − stock actual. El ajuste se aplica solo a los días del tramo.
+**Pedido en temporada:** predicción x ajuste + margen - stock actual. El ajuste se aplica solo a los días del tramo.
 
 **Regla para ajustar:** el modelo se quedó corto un 10% o más, en el mismo tramo de diciembre, en 2014, 2015 y 2016. Se revisaron las 33 familias y solo tres casos la cumplen:
 
@@ -843,3 +843,46 @@ El ajuste es el promedio de los tres años. No se corrige la suba completa respe
 - El ajuste de FROZEN FOODS sale de años muy distintos entre sí (de 18% a 75%).
 - FROZEN FOODS del 21 al 30 no cumple la regla (0%, 37% y 13%) y puede quedarse corta.
 - El tramo se midió del 21 al 30. Se aplica también al 31, sin haberlo medido.
+
+## Temporada escolar: aviso sin ajuste
+
+En `SCHOOL AND OFFICE SUPPLIES` el modelo falla alrededor del inicio de clases, que en la Costa es entre abril y mayo y en la Sierra en septiembre. Se mide en días desde esa fecha, y no por mes, porque cambia de un año a otro. Notebook: `notebooks/11_ajuste_temporada.ipynb`.
+
+**Decisión:** no se corrige la venta esperada. El sistema avisa para que el gerente revise el pedido a mano:
+
+| Aviso | Costa | Sierra |
+|---|---|---|
+| Puede quedar corto | Del día -35 al +4 | Del día -25 al +4 |
+| Puede sobrar | Del día +5 al +14 | Del día +5 al +14 |
+
+**Venta real respecto de la predicción:**
+
+| Días desde el inicio de clases | Costa 2016 | Sierra 2016 | Costa 2017 |
+|---|---|---|---|
+| -35 al -26 | x 1,7 | x 0,8 | x 5,1 |
+| -25 al -16 | x 2,9 | x 1,2 | x 2,0 |
+| -15 al -6 | x 2,3 | x 1,1 | x 1,1 |
+| -5 al +4 | x 1,0 | x 1,1 | x 1,3 |
+| +5 al +14 | x 0,5 | x 0,7 | x 0,6 |
+
+### Pruebas del ajuste
+
+**Primera prueba:** ajuste calculado con 2016 y aplicado a Costa 2017, solo hacia arriba. El error por tienda subió de 56% a 62%. La regla contaba igual lo que falta y lo que sobra, y eso no coincide con el nivel de servicio de esta familia.
+
+**Segunda prueba:** se corrigió ese punto (costo = sobrante + 4 x faltante, sobre la venta), se permitió ajustar hacia abajo y se probó cada temporada con el ajuste de las otras dos. La regla, fijada antes, pedía que el costo bajara en las tres.
+
+| Temporada de prueba | Costo sin ajuste | Costo con ajuste |
+|---|---|---|
+| Costa 2016 | 1,56 | 1,28 |
+| Costa 2017 | 1,61 | 1,33 |
+| Sierra 2016 | 0,97 | 1,02 |
+
+Bajó en dos de tres, así que no se adopta.
+
+**Mejora futura:** un ajuste solo para la Costa. Los resultados lo sugieren, pero adoptarlo ahora sería elegir la regla después de ver el resultado. Hay que probarlo con una temporada nueva.
+
+**Limitaciones:**
+
+- Hay solo tres temporadas completas, dos de la Costa y una de la Sierra.
+- La segunda prueba se diseñó después de ver el resultado de la primera, y para probar 2016 usa datos de 2017.
+- Las fechas de inicio se cargan a mano en `DBT_Forecasting/seeds/inicio_clases.csv`. Hay que agregarlas cada año.
