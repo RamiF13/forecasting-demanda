@@ -11,7 +11,11 @@ WITH base AS (
             THEN panel.sales
             ELSE NULL
         END AS sales_lag
-    FROM {{ref('int_train_full')}} AS panel
+    FROM (
+        SELECT "date", store_number, family, sales FROM {{ref('int_train_full')}}
+        UNION ALL
+        SELECT "date", store_number, family, sales FROM {{ref('int_future')}}
+    ) AS panel
     LEFT JOIN {{ref('int_work_day')}} AS wd
         ON panel."date" = wd."date"
         AND panel.store_number = wd.store_number

@@ -35,3 +35,5 @@ models:
     marts:
       +materialized: table
       +schema: marts
+vars:
+  horizonte: 10
