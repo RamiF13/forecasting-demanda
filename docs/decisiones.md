@@ -313,7 +313,9 @@ Durante las pruebas de features, `tweedie` mejoró más que `regression` en casi
 
 **Decisión:** `tweedie` con variance power 1,3 pasa a ser el objetivo principal. Es el mejor valor en las dos métricas entre los de `tweedie`, y baja el WMAPE 0,9 puntos respecto de `regression`.
 
-**El costo es el bias:** -1,80% contra -0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad. Pendiente: corregir el bias, en el ajuste de parámetros o al calcular el pedido. Como el bias varía entre cortes, un factor fijo no lo va a corregir del todo; hay que medir cuánto mejora, no darlo por hecho.
+**El costo es el bias:** -1,80% contra -0,48%. Se acepta porque son errores de naturaleza distinta. El bias es sistemático (se sabe para qué lado va y cuánto), así que se puede corregir. La parte aleatoria del error no se puede corregir, y es la que define el stock de seguridad.
+
+**Cómo se resolvió:** no se corrige la predicción. El margen del pedido se calcula con el error del total de 10 días sin descontarle el promedio, así que ya incluye el bias habitual. Corregirlo aparte sería contarlo dos veces. El resultado está en "Resultado del test del margen".
 
 `regression` se sigue evaluando en cada prueba, como referencia.
 
