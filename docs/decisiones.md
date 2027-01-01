@@ -786,9 +786,15 @@ Con el último precio, el modelo sigue cumpliendo la regla del test: le gana al 
 
 **Limitación:** el margen del pedido se calculó con los errores del precio real.
 
-### Pendiente para el cálculo del pedido
+### Fines de semana: sin ajuste aparte
 
-- **Fines de semana.** Siguen siendo los días con más faltante (-4,3% desde octubre de 2015, y -6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE). Se tendrá en cuenta al calcular la cantidad a pedir.
+**Problema:** siguen siendo los días con más faltante (-4,3% desde octubre de 2015, y -6,6% en los posteriores al cobro). Se probó marcar los fines de semana de los 5 días siguientes al cobro y no cambió nada (13,57% contra 13,61% de WMAPE).
+
+**Decisión:** no se agrega un ajuste al pedido. El margen se calcula con el error del total de 10 días, que ya incluye lo que falta los fines de semana. Corregirlo aparte sería contarlo dos veces.
+
+**Respaldo:** las 7 ventanas del test del margen empiezan cada una en un día de la semana distinto, así que incluyen entre 2 y 4 días de fin de semana.
+
+**Limitación:** el margen es el mismo para cualquier ventana. No se midió por separado si alcanza menos en las que tienen 4 días de fin de semana.
 
 
 ## Margen del pedido
@@ -967,3 +973,30 @@ Son las 66 series con más del 90% de sus días reales en cero (`notebooks/13_se
 No se suma margen, porque el redondeo ya cumple esa función. Al 15 de agosto de 2017, la regla pide 2 unidades en total. No se validó con ventanas porque el volumen no lo justifica.
 
 **Limitación:** si no se repone, no se vende, y la regla sigue pidiendo 0. Por eso esos casos llevan aviso.
+
+## Tabla de pedidos
+
+`src/pedidos.py` predice los 10 días de `marts.mart_forecast_dataset` con el modelo final y guarda en `modelo.pedidos` una fila por tienda y familia. Cada ejecución reemplaza la tabla.
+
+**Cantidad necesaria:** predicción x ajuste de temporada + margen, redondeada para arriba. El pedido es esa cantidad menos el stock, que no está en la tabla porque lo informa el gerente.
+
+**Series sin modelo:** el modelo también devuelve una predicción para las 66 series con las que no se entrenó, sin dar error. El script las identifica con el mismo criterio del 90% de ceros y las reemplaza por el promedio.
+
+**Margen por porcentaje en diciembre:** en las series sin margen propio, el porcentaje se aplica sobre la predicción ya ajustada, para que el margen crezca con el pedido. Es un supuesto que no se midió. Las series con margen propio mantienen su margen fijo en unidades.
+
+**Primera ejecución**, para el 16 al 25 de agosto de 2017:
+
+| Método | Series | Cantidad necesaria |
+|---|---|---|
+| Modelo | 1.716 | 9.115.133 |
+| Promedio de los últimos 3 meses | 66 | 2 |
+
+En los mismos días de los cuatro meses anteriores se vendieron en promedio 8,4 millones de unidades. La cantidad necesaria queda un 9% por encima, con el margen incluido.
+
+| Aviso | Series |
+|---|---|
+| La tienda no trabaja esta familia | 53 |
+| Temporada escolar: puede quedar corto | 31 |
+| Sin ventas en los últimos 3 meses: decide el gerente | 11 |
+
+**Limitación:** la venta real de esas fechas no está en el dataset, así que estos pedidos no se pueden evaluar. El rendimiento esperado es el de los tests del modelo y del margen.
