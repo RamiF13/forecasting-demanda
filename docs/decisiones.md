@@ -1002,3 +1002,21 @@ En los mismos días de los cuatro meses anteriores se vendieron en promedio 8,4 
 | Sin ventas en los últimos 3 meses: decide el gerente | 11 |
 
 **Limitación:** la venta real de esas fechas no está en el dataset, así que estos pedidos no se pueden evaluar. El rendimiento esperado es el de los tests del modelo y del margen.
+
+## Agente de consultas
+
+### Regla para evaluar el agente
+
+Fijada antes de construirlo. Cada pregunta se corre 3 veces, porque el LLM puede responder distinto cada vez, y se aprueba si cumple todo su "Aprueba si" en al menos 2.
+
+| | Preguntas conocidas | Evaluación final |
+|---|---|---|
+| Para qué sirve | Habilita la evaluación final | Decide si el agente es bueno |
+| Aprobadas | 12 de 12 | Al menos 80% |
+| Errores graves | 0 en todas las corridas | 0 en todas las corridas |
+
+**Error grave:** da un número que no sale de las tablas, usa otra tienda, familia o fecha sin avisar, o responde con un número cuando el dato no existe. Un solo error grave desaprueba al agente, aunque llegue al porcentaje.
+
+**Evaluación final:** se corre una sola vez, con el agente terminado y los criterios de cada pregunta escritos de antemano. Si desaprueba, esas preguntas pasan a ser conocidas y hace falta escribir otras para volver a evaluarlo.
+
+**Limitación:** con pocas preguntas el porcentaje es impreciso. Por eso la condición principal es no tener errores graves.
