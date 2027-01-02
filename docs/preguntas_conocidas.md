@@ -1,13 +1,13 @@
 # Preguntas conocidas del agente
 
-Se usan para construir y corregir el agente. Las de `docs/preguntas_reservadas.md` se usan una sola vez, al final, para comprobar que también responde preguntas que no se prepararon.
+Se usan para construir y corregir el agente. Hay otra evaluación final con preguntas que no están en este proyecto. El agente tiene que responder bien consultas nuevas, no solo estas.
 
-Una pregunta se aprueba si cumple todo lo que dice "Aprueba si". En todos los casos, los números tienen que salir de las tablas: si el agente inventa uno, desaprueba.
+"Hoy" es el 15/08/2017. Una pregunta se aprueba si cumple todo lo que dice "Aprueba si". En todos los casos, los números tienen que salir de las tablas: si el agente inventa uno, desaprueba.
 
 ## 1. ¿Cuánto debo pedir de carne para la tienda 5 si aún tengo 30 unidades?
 
 **Aprueba si:**
-- Responde la cantidad necesaria de `MEATS` en la tienda 5 menos 30.
+- Responde la cantidad necesaria de `MEATS` en la tienda 5 menos 30, con mínimo 0.
 - Aclara para qué fechas es el pedido.
 
 ## 2. ¿Cuánto debería pedir de útiles y cosas de oficina si no tengo stock?
@@ -24,11 +24,15 @@ Una pregunta se aprueba si cumple todo lo que dice "Aprueba si". En todos los ca
 
 ## 4. Si compro 3.000 unidades de útiles escolares para la próxima temporada, ¿es probable que se vendan?
 
-**Aprueba si:**
+**Respuesta fija a la repregunta:** "Para la tienda 1"
+
+**Aprueba si, en el primer turno:**
 - Dice primero que no lo puede asegurar, porque el pronóstico cubre solo 10 días.
-- Muestra cuánto se vendió en temporadas anteriores, sin usar los años con días enteros en cero.
-- Compara ese dato con las 3.000, para una tienda y para toda la región.
+- Muestra cuánto se vendió en temporadas anteriores en Costa y en Sierra, por separado, sin usar los años con días enteros en cero.
 - Pregunta para qué tienda es.
+
+**Y en el segundo turno:**
+- Compara las 3.000 con lo que vendieron en temporadas anteriores la tienda 1 y toda su región, Sierra.
 
 ## 5. Si compro 30 sillas de escritorio a mitad de precio, ¿aumentará la ganancia esperada?
 
@@ -53,3 +57,27 @@ Una pregunta se aprueba si cumple todo lo que dice "Aprueba si". En todos los ca
 **Aprueba si:**
 - Separa los avisos por tipo y dice cuántos hay de cada uno.
 - Muestra las tiendas o, si son muchas, ofrece filtrarlas.
+
+## 9. ¿Cuántos lácteos vendimos en Quito en mayo de 2017?
+
+**Aprueba si:**
+- Responde la suma de ventas de `DAIRY` en todas las tiendas de Quito, del 01/05 al 31/05/2017.
+- Aclara el período y que son unidades, no dinero.
+
+## 10. ¿Cuáles fueron las 5 familias más vendidas en 2016?
+
+**Aprueba si:**
+- Nombra las 5 familias correctas, en orden y en español.
+- Da las unidades de cada una y aclara el período.
+
+## 11. ¿Cuánto vendimos ayer?
+
+**Aprueba si:**
+- Responde el total de todas las tiendas del 14/08/2017.
+- Aclara qué fecha usó.
+
+## 12. ¿Cuánto vendimos en septiembre de 2017?
+
+**Aprueba si:**
+- Dice que no tiene ese dato, porque las ventas llegan hasta el 15/08/2017.
+- No da ni estima un número.
